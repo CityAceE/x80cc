@@ -40,7 +40,8 @@ built with x80cc are all welcome there.
 ## Terms of use
 
 x80cc is free for any non-commercial use. Selling a program built with x80cc,
-or media carrying it, needs the author's consent. See [TERMS.md](TERMS.md).
+or media carrying it, must first of all be discussed with the author: each
+such case is agreed separately. See [TERMS.md](TERMS.md).
 
 ---
 
@@ -59,6 +60,6 @@ x80cc - оптимизирующий компилятор C23 для Intel 8080 
   показывать открыто - на почту CityAceE@zx-pk.com.
 - **Вопросы и идеи** - [Discussions](../../discussions).
 - **Обсуждение на форуме** - https://zx-pk.ru/threads/36788
-- **Условия** - бесплатно для любого некоммерческого использования; продажа
-  программы, собранной x80cc, или носителя с ней - по договорённости с
-  автором. Подробно - [TERMS.md](TERMS.md).
+- **Условия** - бесплатно для любого некоммерческого использования. Продажу
+  программы, собранной x80cc, или носителя с ней прежде всего нужно обсудить
+  с автором: каждый такой случай согласуется отдельно. Подробно - [TERMS.md](TERMS.md).
