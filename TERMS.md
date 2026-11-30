@@ -10,7 +10,9 @@
    agreed separately. Please write before you start selling:
    CityAceE@zx-pk.com. Free distribution, including with donations or Patreon
    support, is non-commercial.
-4. x80cc is provided "as is", without warranty of any kind.
+4. Programs built with x80cc carry an invisible mark of the compiler. It
+   changes neither their size, nor their speed, nor what they do.
+5. x80cc is provided "as is", without warranty of any kind.
 
 ---
 
@@ -27,4 +29,6 @@
    CityAceE@zx-pk.com.
    Бесплатное распространение, в том числе с пожертвованиями или поддержкой
    через Patreon, коммерческим не считается.
-4. x80cc предоставляется "как есть", без каких-либо гарантий.
+4. Программы, собранные x80cc, несут незаметную метку компилятора. Она не
+   меняет ни их размер, ни скорость, ни то, что они делают.
+5. x80cc предоставляется "как есть", без каких-либо гарантий.
