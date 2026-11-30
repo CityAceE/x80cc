@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and ideas
+    url: https://github.com/CityAceE/x80cc/discussions
+    about: Ask a question, suggest a feature or show your project
+  - name: Downloads and documentation
+    url: https://x80cc.zx-pk.com
+    about: Releases, user guide, examples, FAQ
+  - name: Russian forum thread / Тема на форуме zx-pk.ru
+    url: https://zx-pk.ru/threads/36788
+    about: Обсуждение x80cc по-русски

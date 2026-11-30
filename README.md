@@ -1,0 +1,64 @@
+# x80cc
+
+Optimizing C23 compiler for the Intel 8080 / KR580VM80A.
+
+**Website, downloads and documentation: https://x80cc.zx-pk.com**
+
+This repository holds no code. It is the place for bug reports, questions and
+feedback. x80cc is distributed as binary releases for Windows x64.
+
+## What it is
+
+- A C23 compiler with its own toolchain: from `.c` straight to a ready image
+  for the machine.
+- It emits only i8080 instructions, so the code also runs on any Z80 machine
+  (`--target=bin` gives a raw image at the address set by `--org`).
+- Machines with startup code, screen and keyboard libraries and native file
+  formats: Specialist, Vector-06C, PK-01 Lviv, ZX Spectrum 48/128,
+  PK8000, Korvet, Ocean-240, Radio-86RK, Mikrosha, Krista, Apogee, Partner,
+  CP/M 2.2.
+- Planned: a native Z80 code generator, then the Game Boy CPU (SM83).
+
+## Reporting a bug
+
+Open an issue with the **Bug report** template. The most useful report has:
+
+- the output of `x80cc --version`;
+- the target (`--target=`) and the full command line;
+- the smallest source that shows the problem;
+- what you expected and what happened;
+- where you ran it: which emulator or real machine.
+
+If you cannot show your code in public, send the report by e-mail:
+CityAceE@zx-pk.com.
+
+## Questions and ideas
+
+Use [Discussions](../../discussions): questions, ideas, and your own projects
+built with x80cc are all welcome there.
+
+## Terms of use
+
+x80cc is free for any non-commercial use. Selling a program built with x80cc,
+or media carrying it, needs the author's consent. See [TERMS.md](TERMS.md).
+
+---
+
+## По-русски
+
+x80cc - оптимизирующий компилятор C23 для Intel 8080 / КР580ВМ80А.
+Скачать и почитать документацию: https://x80cc.zx-pk.com
+
+Кода в этом репозитории нет: здесь принимаются сообщения об ошибках, вопросы
+и пожелания. Писать можно по-русски. Компилятор распространяется в виде
+готовых сборок для Windows x64.
+
+- **Ошибка** - Issues, шаблон **Bug report**: вывод `x80cc --version`, цель и
+  командная строка, самый короткий исходник с ошибкой, что ожидалось и что
+  получилось, в каком эмуляторе или на какой машине запускали. Если код нельзя
+  показывать открыто - на почту CityAceE@zx-pk.com.
+- **Вопросы и идеи** - [Discussions](../../discussions).
+- **Обсуждение на форуме** - https://zx-pk.ru/threads/36788
+- **Условия** - бесплатно для любого некоммерческого использования; продажа
+  программы, собранной x80cc, или носителя с ней - по договорённости с
+  автором. Подробно - [TERMS.md](TERMS.md).

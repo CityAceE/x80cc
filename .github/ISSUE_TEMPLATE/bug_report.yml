@@ -1,0 +1,75 @@
+name: Bug report
+description: The compiler fails, crashes or builds a wrong program
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report! English or Russian are both fine. / Можно писать по-русски.
+        If you cannot show your code in public, send the report by e-mail instead (see README).
+  - type: input
+    id: version
+    attributes:
+      label: x80cc version
+      description: The output of `x80cc --version`
+    validations:
+      required: true
+  - type: dropdown
+    id: target
+    attributes:
+      label: Target
+      description: The `--target=` you used
+      options:
+        - cpm
+        - specialist
+        - vector
+        - rk86
+        - rk86-16k
+        - mikrosha
+        - krista
+        - apogey
+        - partner
+        - lviv
+        - pk8000
+        - korvet
+        - okean
+        - zx
+        - zx128
+        - test
+        - bin
+        - other / not sure
+    validations:
+      required: true
+  - type: input
+    id: cmdline
+    attributes:
+      label: Command line
+      description: The full command, e.g. `x80cc --target=zx -O2 -o game.tap game.c`
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Source
+      description: The smallest source that shows the problem. Larger projects can be attached as a .zip (drag it here).
+      render: c
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: Compiler messages, wrong output, a screenshot from the emulator
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Where you ran it
+      description: Emulator and its version, or the real machine
