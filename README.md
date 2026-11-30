@@ -4,8 +4,10 @@ Optimizing C23 compiler for the Intel 8080 / KR580VM80A.
 
 **Website, downloads and documentation: https://x80cc.zx-pk.com**
 
-This repository holds no code. It is the place for bug reports, questions and
-feedback. x80cc is distributed as binary releases for Windows x64.
+x80cc is distributed as binary releases for Windows x64. This repository is
+the place for bug reports, questions and feedback, and it holds the sources of
+the example programs built with x80cc: [examples/](examples/) - Tetris, the
+games Almazy, Zoo and Sokoban, a JPEG viewer, each with a README.
 
 ## What it is
 
@@ -50,9 +52,10 @@ such case is agreed separately. See [TERMS.md](TERMS.md).
 x80cc - оптимизирующий компилятор C23 для Intel 8080 / КР580ВМ80А.
 Скачать и почитать документацию: https://x80cc.zx-pk.com
 
-Кода в этом репозитории нет: здесь принимаются сообщения об ошибках, вопросы
-и пожелания. Писать можно по-русски. Компилятор распространяется в виде
-готовых сборок для Windows x64.
+Компилятор распространяется в виде готовых сборок для Windows x64. Здесь
+принимаются сообщения об ошибках, вопросы и пожелания (писать можно по-русски)
+и лежат исходники программ-примеров, собранных x80cc: [examples/](examples/) -
+тетрис, игры "Алмазы", "Зоопарк" и Sokoban, просмотрщик JPEG.
 
 - **Ошибка** - Issues, шаблон **Bug report**: вывод `x80cc --version`, цель и
   командная строка, самый короткий исходник с ошибкой, что ожидалось и что

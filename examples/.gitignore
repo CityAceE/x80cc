@@ -1,0 +1,16 @@
+# What the builds leave behind
+out/
+*.s
+*.sym
+*.rks
+*.rom
+*.tap
+*.com
+*.bin
+*.lvt
+*.cas
+*.kdi
+*.rkr
+*.rkm
+*.rka
+*.rkp
