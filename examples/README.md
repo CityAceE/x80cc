@@ -12,6 +12,7 @@ are on the website: https://x80cc.zx-pk.com/en/examples/
 | [almazy](almazy/) | Almazy, a game in the spirit of Boulder Dash | 14 |
 | [zoo](zoo/) | Zoo, a 1990 game for the Specialist translated into C | 7 |
 | [sokoban](sokoban/) | Sokoban from bravegnu/sokoban, compiled with x80cc | 15 |
+| [msx](msx/) | A machine x80cc does not know: `--target=bin`, BIOS calls and a cartridge | MSX |
 
 You need x80cc 0.10.0 or newer and sjasmplus 1.24.0 or newer (sjasmplus.exe in
 `bin\` beside `x80cc.exe`). Download x80cc from the
