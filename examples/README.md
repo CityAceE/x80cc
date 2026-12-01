@@ -7,7 +7,7 @@ are on the website: https://x80cc.zx-pk.com/en/examples/
 | Example | What it is | Machines |
 |---|---|---|
 | [hello](hello/) | The first program: `printf` in a loop and `puts` | any |
-| [tetris](tetris/) | Colour Tetris, one C file for every machine | 14 |
+| [tetris](tetris/) | Colour Tetris, one C file for every machine | 14 and MSX |
 | [jpeg](jpeg/) | JPEG viewer: picojpeg decoding on the 8080 | Specialist |
 | [almazy](almazy/) | Almazy, a game in the spirit of Boulder Dash | 14 |
 | [zoo](zoo/) | Zoo, a 1990 game for the Specialist translated into C | 7 |

@@ -41,4 +41,8 @@ through the machine's ROM, `--target=bin` with addresses in its free RAM, and
 a short script that makes a file the machine can load. If your machine works
 this way, tell us: it can become a `--target` of its own.
 
+The colour Tetris builds for the MSX the same way: its section in
+[tetris.c](../tetris/) is built with `-DTETRIS_MSX`, and `mkrom.py` makes the
+cartridge. See the [tetris](../tetris/) README.
+
 Needs x80cc 0.10.0 or newer and Python 3.

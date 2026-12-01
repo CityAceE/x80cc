@@ -28,9 +28,21 @@ x80cc --target=test -O2 tetris.c          tetris.bin: x80run tetris.bin watches
                                           the machine play
 ```
 
+The MSX has no `--target` of its own: its section is built for `--target=bin`
+and wrapped into a cartridge by the script of the [msx](../msx/) example:
+
+```
+x80cc --target=bin --org=0x8000 --stack-top=0xF380 -DTETRIS_MSX -O2 tetris.c
+python ../msx/mkrom.py tetris.bin tetris.rom
+```
+
+`tetris.rom` runs on the MSX1, MSX2 and later: the screen is SCREEN 2, the
+keys come from the BIOS, the sound from the PSG.
+
 ## Keys
 
 Left and right move, up rotates, down drops softly, Space drops hard, Enter
 starts and pauses.
 
-The same file is in the x80cc release archive, in `examples/tetris/`.
+The same file is in the x80cc release archive, in `examples/tetris/` (the MSX
+section from version 0.11.0 on).

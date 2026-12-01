@@ -16,6 +16,11 @@
  *     x80cc --target=test -O2 tetris.c          tetris.bin: `x80run tetris.bin` watches the
  *                                               machine play, and prints the board it ended with
  *
+ * and for the MSX, which x80cc has no target for (the guide's "A machine of your own"):
+ *
+ *     x80cc --target=bin --org=0x8000 --stack-top=0xF380 -DTETRIS_MSX -O2 tetris.c
+ *     python ../msx/mkrom.py tetris.bin tetris.rom   a cartridge for the MSX1 and later
+ *
  * The game is the same everywhere. What differs -- the screen, the keys, the clock, the sound --
  * is in one section per machine below, each the same dozen small functions (plat_*); the driver
  * defines X80_TARGET_<MACHINE> for the section to be chosen.
@@ -230,9 +235,10 @@ static unsigned plat_keys(void) {
 static void plat_beep(unsigned period, unsigned cycles) { sp_beep(period, cycles); }
 
 #elif defined(X80_TARGET_VECTOR) || defined(X80_TARGET_LVIV) || defined(X80_TARGET_ZX) || \
-    defined(X80_TARGET_PK8000) || defined(X80_TARGET_KORVET) || defined(X80_TARGET_OKEAN)
+    defined(X80_TARGET_PK8000) || defined(X80_TARGET_KORVET) || defined(X80_TARGET_OKEAN) || \
+    defined(TETRIS_MSX)
 /* ------------------------------------------------------------------------- */
-/* Вектор-06Ц, Львов, ZX Spectrum, ПК8000, Корвет, Океан: 32 cells across     */
+/* Вектор-06Ц, Львов, ZX Spectrum, ПК8000, Корвет, Океан, MSX: 32 cells across */
 /* ------------------------------------------------------------------------- */
 /* A cell of the field is a character cell: the field is ten columns by twenty rows of the 32 by
  * 24 (the Spectrum, the ПК8000) or 32 by 32 (the others), the well around it, the help on the left,
@@ -568,6 +574,113 @@ static unsigned plat_keys(void) {
 
 /* The Специалист's half-waves of `period` steps, in the speaker's square wave. */
 static void plat_beep(unsigned period, unsigned cycles) { pk_tone(period / 4u + 1u, cycles / 2u + 1u); }
+
+#elif defined(TETRIS_MSX)
+/* MSX, a machine x80cc has no target for: built with --target=bin and wrapped into a cartridge by
+ * examples/msx/mkrom.py (see the top of the file). What the game needs comes from the BIOS, whose
+ * ROM stays in page 0 while a cartridge runs, and from the ports of the video and sound chips.
+ *
+ * The screen is SCREEN 2, 256 by 192 dots: each of the 768 character cells has a picture of its own
+ * in VRAM (the BIOS sets the names so), at cy * 256 + cx * 8, and a colour for each of its eight
+ * rows 2000h further on, the ink in the high four bits and the paper in the low. The text is the
+ * BIOS's font. The clock is JIFFY, which the BIOS's frame interrupt counts. */
+
+/* BIOS routines and variables. */
+[[x80::at(0x0072)]] void msx_inigrp(void);                                     /* SCREEN 2 */
+[[x80::at(0x0062)]] void msx_chgclr(void);                                     /* the colours below */
+[[x80::at(0x0141), x80::args("a"), x80::ret("a")]] unsigned char msx_snsmat(unsigned char row);
+#define MSX_FORCLR (*(volatile unsigned char *)0xF3E9u)
+#define MSX_BAKCLR (*(volatile unsigned char *)0xF3EAu)
+#define MSX_BDRCLR (*(volatile unsigned char *)0xF3EBu)
+#define MSX_FONT (*(const unsigned char *const *)0xF920u) /* CGPNT+1 */
+#define MSX_JIFFY (*(volatile unsigned char *)0xFC9Eu)
+
+static const char *const help[] = {"<- ->  MOVE", "UP    TURN", "DOWN  SOFT", "SPACE DROP",
+                                   "ENTER PAUSE", 0};
+
+/* The chip's colours for the enum's: black, then light blue, light green, cyan, light red,
+ * magenta, light yellow and white. */
+static const unsigned char msx_ink[8] = {1, 5, 3, 7, 9, 13, 11, 15};
+
+/* The VRAM address for writing: its low byte, then the high one with bit 6 set. The two go to
+ * the same port, so the frame interrupt, which reads the chip's status, must not come between. */
+static void vdp_at(unsigned addr) {
+    __asm__ volatile("DI");
+    __asm__ volatile("OUT (99H),A" : : "a"((unsigned char)addr));
+    __asm__ volatile("OUT (99H),A" : : "a"((unsigned char)((addr >> 8) | 0x40u)));
+    __asm__ volatile("EI");
+}
+
+static void vdp_put(unsigned char v) { __asm__ volatile("OUT (98H),A" : : "a"(v)); }
+
+static void glyph(int cx, int cy, unsigned char color, const unsigned char *shape) {
+    unsigned addr = (unsigned)cy * 256u + (unsigned)cx * 8u;
+    vdp_at(addr);
+    for (unsigned char i = 0; i < 8; i++) vdp_put(shape[i]);
+    unsigned char c = (unsigned char)(msx_ink[color] << 4 | 1u);
+    vdp_at(0x2000u + addr);
+    for (unsigned char i = 0; i < 8; i++) vdp_put(c);
+}
+
+/* The sound chip: a register at port A0h, its value at A1h. */
+static void psg(unsigned char reg, unsigned char v) {
+    __asm__ volatile("OUT (0A0H),A" : : "a"(reg));
+    __asm__ volatile("OUT (0A1H),A" : : "a"(v));
+}
+
+static void plat_init(void) {
+    MSX_FORCLR = 15;
+    MSX_BAKCLR = 1;
+    MSX_BDRCLR = 1;
+    msx_inigrp();
+    msx_chgclr();
+    psg(8, 0);    /* channel A silent */
+    psg(7, 0xBE); /* only its tone; bits 6 and 7 are the joystick ports' directions, as the BIOS
+                     keeps them */
+}
+
+static void plat_cls(void) {
+    vdp_at(0);
+    for (unsigned i = 0; i < 6144u; i++) vdp_put(0);
+    vdp_at(0x2000u);
+    for (unsigned i = 0; i < 6144u; i++) vdp_put(0x11);
+}
+
+static void plat_char(int cx, int cy, unsigned char color, char ch) {
+    glyph(cx, cy, color, MSX_FONT + (unsigned char)ch * 8u);
+}
+
+/* To the next frame: a fiftieth of a second on a European MSX, a sixtieth on the others. */
+static void plat_tick(void) {
+    unsigned char j = MSX_JIFFY;
+    while (MSX_JIFFY == j) __asm__ volatile("HALT");
+}
+
+/* Row 8 of the matrix: space and the arrows; row 7: RETURN. A pressed key reads as 0. */
+static unsigned plat_keys(void) {
+    unsigned char r8 = (unsigned char)~msx_snsmat(8);
+    unsigned m = 0;
+    if (r8 & 0x10) m |= K_LEFT;
+    if (r8 & 0x80) m |= K_RIGHT;
+    if (r8 & 0x20) m |= K_UP;
+    if (r8 & 0x40) m |= K_DOWN;
+    if (r8 & 0x01) m |= K_SPACE;
+    if (~msx_snsmat(7) & 0x80) m |= K_ENTER;
+    return m;
+}
+
+/* The Специалист's half-wave of `period` steps is period * 30 microseconds; the chip's tone of N
+ * is 1789773 / (16 * N) Hz, so N = period * 6.7. */
+static void plat_beep(unsigned period, unsigned cycles) {
+    unsigned frames = (unsigned)((unsigned long)period * cycles * 3 / 2000);
+    unsigned n = period * 27u / 4u;
+    psg(0, (unsigned char)n);
+    psg(1, (unsigned char)(n >> 8));
+    psg(8, 12);
+    for (unsigned f = frames ? frames : 1; f; f--) plat_tick();
+    psg(8, 0);
+}
+
 #else
 /* ZX Spectrum: bright colours on black, the ROM's frame counter the clock. */
 #include <zx.h>
@@ -923,7 +1036,7 @@ static unsigned plat_keys(void) { return 0; }
 static void plat_beep(unsigned period, unsigned cycles) { (void)period, (void)cycles; }
 
 #else
-#error "build with x80cc --target=specialist, vector, lviv, zx, rk86 (or its kin), pk8000, korvet, okean, cpm or test"
+#error "build with x80cc --target=specialist, vector, lviv, zx, rk86 (or its kin), pk8000, korvet, okean, cpm or test; or --target=bin -DTETRIS_MSX"
 #endif
 
 /* ========================================================================= */
