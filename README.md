@@ -7,7 +7,9 @@ Optimizing C23 compiler for the Intel 8080 / KR580VM80A.
 x80cc is distributed as binary releases for Windows x64. This repository is
 the place for bug reports, questions and feedback, and it holds the sources of
 the example programs built with x80cc: [examples/](examples/) - Tetris, the
-games Almazy, Zoo and Sokoban, a JPEG viewer, each with a README.
+games Almazy, Zoo and Sokoban, a JPEG viewer, each with a README. It also
+holds the code that connects programs to each machine (screen, keyboard,
+sound): [lib/bsp/](lib/bsp/). Improvements to it are welcome.
 
 ## What it is
 
@@ -55,7 +57,9 @@ x80cc - оптимизирующий компилятор C23 для Intel 8080 
 Компилятор распространяется в виде готовых сборок для Windows x64. Здесь
 принимаются сообщения об ошибках, вопросы и пожелания (писать можно по-русски)
 и лежат исходники программ-примеров, собранных x80cc: [examples/](examples/) -
-тетрис, игры "Алмазы", "Зоопарк" и Sokoban, просмотрщик JPEG.
+тетрис, игры "Алмазы", "Зоопарк" и Sokoban, просмотрщик JPEG. Здесь же код
+поддержки машин (экран, клавиатура, звук): [lib/bsp/](lib/bsp/). Его улучшения
+приветствуются.
 
 - **Ошибка** - Issues, шаблон **Bug report**: вывод `x80cc --version`, цель и
   командная строка, самый короткий исходник с ошибкой, что ожидалось и что
