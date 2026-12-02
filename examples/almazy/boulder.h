@@ -162,6 +162,59 @@
 #define COL_OLIVE OK_GREEN
 #define COL_MAROON OK_RED
 #define COL_PINK OK_MAGENTA
+#elif defined(MSX)
+#define NARROW_SCREEN
+#define ROWS_24
+#define FRAME_CLOCK
+#include "../../lib/bsp/msx.h"
+
+/* The MSX: SCREEN 2, 256 by 192, two colours for each row of a cell's eight dots, as on the ПК8000
+ * (tiles.c) -- the video chip's fifteen. The text in these, the bright ones. */
+#define SCREEN_COLS 32
+#define COL_BLACK MSX_BLACK
+#define COL_BLUE MSX_LIGHT_BLUE
+#define COL_GREEN MSX_LIGHT_GREEN
+#define COL_CYAN MSX_CYAN
+#define COL_RED MSX_LIGHT_RED
+#define COL_MAGENTA MSX_MAGENTA
+#define COL_YELLOW MSX_LIGHT_YELLOW
+#define COL_WHITE MSX_WHITE
+#define COL_ORANGE MSX_DARK_YELLOW
+#define COL_BROWN MSX_DARK_RED
+#define COL_GREY MSX_GREY
+#define COL_SILVER MSX_GREY
+#define COL_NAVY MSX_DARK_BLUE
+#define COL_OLIVE MSX_DARK_GREEN
+#define COL_MAROON MSX_DARK_RED
+#define COL_PINK MSX_MAGENTA
+#elif defined(MASTER_SYSTEM)
+#define NARROW_SCREEN
+#define ROWS_24
+#define FRAME_CLOCK
+#include "../../lib/bsp/sms.h"
+
+/* The Master System: 32 by 24 cells, each a tile of 8 by 8 dots in sixteen colours -- each picture
+ * a tile of its own, from TILE_BASE, each row its colour (tiles.c); the palette the RGBI of the
+ * sixteen-colour pictures (frames.c, sms_palette_rgbi), so the colours are those numbers, and the
+ * text is drawn in them by sms_draw. */
+#define SCREEN_COLS 32
+#define TILE_BASE 0x60u
+#define COL_BLACK 0
+#define COL_BLUE 9
+#define COL_GREEN 10
+#define COL_CYAN 11
+#define COL_RED 12
+#define COL_MAGENTA 13
+#define COL_YELLOW 14
+#define COL_WHITE 15
+#define COL_ORANGE 14
+#define COL_BROWN 6
+#define COL_GREY 8
+#define COL_SILVER 7
+#define COL_NAVY 1
+#define COL_OLIVE 2
+#define COL_MAROON 4
+#define COL_PINK 13
 #elif defined(PARTNER)
 #define NARROW_SCREEN
 #define ROWS_24
@@ -550,6 +603,20 @@ static inline void platform_init(void) {
     pk_gfx();
     pk_frames_start();
 }
+#elif defined(MSX)
+/* And the MSX, by the BIOS's frame interrupt (JIFFY); the sound is the PSG's, a note set and
+ * playing by itself. */
+void tick_wait(uint16_t events);
+static inline void pause_tick(void) { tick_wait(0); }
+static inline void screen_clear(void) { msx_gfx_cls(); }
+static inline void platform_init(void) { msx_gfx(); }
+#elif defined(MASTER_SYSTEM)
+/* And the Master System, by its board support package's frame interrupt (sms_frames); the sound
+ * is the SN76489's, as the MSX's. */
+void tick_wait(uint16_t events);
+static inline void pause_tick(void) { tick_wait(0); }
+static inline void screen_clear(void) { sms_cls(); }
+void platform_init(void);
 #elif defined(KORVET)
 /* And the Корвет, by the frame interrupt of its board support package (kv_frames); the sound is
  * its timer's. */

@@ -22,6 +22,8 @@ archive is `README.ru.txt`.
 | PK8000 (Vesta, Hobby, Sura) | `almazy_pk8000.cas` | `BLOAD"ALMAZY",R` |
 | PK8020 Korvet | `almazy_korvet.kdi` | boot disk |
 | Ocean-240 | `almazy_okean.com` | a CP/M program |
+| MSX, MSX2 | `almazy_msx.rom` | a cartridge (x80cc 0.11.0+) |
+| Sega Master System | `almazy_sms.sms` | a cartridge (x80cc 0.11.0+) |
 | Radio-86RK, Mikrosha, Krista | `almazy_rk86.rkr`, `almazy_mikrosha.rkm`, `almazy_krista.rkm` | monitor `I`, then `G` |
 | Apogey BK-01C | `almazy_apogey.rka` | monitor `I`, then `G` |
 | Partner-01.01 with the MCPG module | `almazy_partner.rkp` | `I`, then `G100` |
@@ -32,8 +34,8 @@ drive A after a reset).
 
 ## Build
 
-You need x80cc 0.10.0 or newer and sjasmplus 1.24.0 or newer (sjasmplus.exe in
-`bin\` beside `x80cc.exe`). With `x80cc.exe` on the PATH:
+You need x80cc 0.11.0 or newer and sjasmplus 1.24.0 or newer (in `bin` beside
+`x80cc`). With `x80cc.exe` on the PATH:
 
 ```
 build.bat
@@ -63,7 +65,9 @@ are UTF-8, and the game itself turns them into each machine's font
   the title turns into the demo; any key stops it.
 
 On the ZX you can also walk with Q, A, O, P; in CP/M and on the Ocean with
-A, D, W, S.
+A, D, W, S. On the Master System the D-pad walks, button 1 with a direction
+takes, button 2 starts, Pause gives up, and on the title left and right choose
+the cave.
 
 Collect the diamonds (how many - at the left of the status line) before the
 time runs out, and leave through the exit that opens: until then it looks

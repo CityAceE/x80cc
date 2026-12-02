@@ -1,5 +1,5 @@
 /* hw.h -- что plat_gfx256.c берёт у машины (hw_zx.c, hw_vector.c, hw_pk8000.c,
- * hw_lviv.c). Клавиши -- con_inkey() из <conio.h> x80cc, у всех машин одна.
+ * hw_lviv.c, hw_msx.c, hw_sms.c). Клавиши -- con_inkey() из <conio.h> x80cc, у всех машин одна.
  *
  * Скорость. Такт оригинала -- работа такта плюс DELAY: (delay_hi << 8 | FFh)
  * проходов по 24 такта процессора при 2 МГц. Здесь проходов
@@ -43,6 +43,17 @@ void hw_exit(void);                             /* в систему машин�
 #elif defined(X80_TARGET_PK8000)
 #define HW_DELAY_MUL 192u       /* q = 16,0 мкс, Wm = 21,1 мс: уровень 1 ему не догнать */
 #define HW_DELAY_SUB 990u
+#elif defined(X80_TARGET_MSX)
+/* Оценка, не замер (Emu80 не знает MSX): проход -- 24 такта Z80 и по такту ожидания на
+ * каждую из 4 команд при 3,58 МГц, и прерывание BIOS -- q ~ 8,2 мкс; работа шага -- как у
+ * ZX, ~9,4 мс. */
+#define HW_DELAY_MUL 375u
+#define HW_DELAY_SUB 455u
+#elif defined(X80_TARGET_SMS)
+/* Оценка, не замер: проход -- 24 такта при 3,58 МГц, q ~ 6,7 мкс; работа шага -- ~9,5 мс
+ * (плитки ищутся по узору). */
+#define HW_DELAY_MUL 458u
+#define HW_DELAY_SUB 570u
 #elif defined(X80_TARGET_LVIV)
 #define HW_DELAY_MUL 181u       /* q = 16,97 мкс, Wm = 39,9 мс: уровни 1-2 ему не догнать */
 #define HW_DELAY_SUB 2044u

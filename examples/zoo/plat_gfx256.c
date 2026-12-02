@@ -1,5 +1,6 @@
 /* plat_gfx256.c -- ZOO на машинах с экраном 256 точек в ширину: «Вектор-06Ц»,
- * «Львов», ZX Spectrum, ПК8000 (и «Специалист» с -DZOO_SHADOW, для проверки).
+ * «Львов», ZX Spectrum, ПК8000, MSX, Sega Master System (и «Специалист» с
+ * -DZOO_SHADOW, для проверки).
  *
  * Игра рисует в теневой буфер plat_shadow -- раскладка экрана «Специалиста»:
  * столбец из 8 точек -- 256 байт, строка точек -- байт в нём, так что клетка
@@ -160,6 +161,47 @@ static const struct help_line help[] = {
     { 3, 23, "1988" },
 };
 #define HELP_N (sizeof help / sizeof help[0])
+#elif defined(X80_TARGET_MSX)
+/* MSX: клавиатура латинская (международная раскладка), русских букв на ней нет:
+ * стрелки, Z и X -- огонь влево и вправо, N и M -- уровень -1 и +1, ESC -- конец
+ * игры, H -- помощь, пробел -- игра. Выйти некуда: картридж. */
+#define MSX 1
+#define DEMO_MENU " H-ПОМОЩЬ ПРОБЕЛ"
+static const struct help_line help[] = {
+    { 9, 0, "З О О П А Р К" },
+    { 1, 1, "------------------------------" },
+    { 2, 3, "ИГРА .............. <ПРОБЕЛ>" },
+    { 2, 5, "ДВИЖЕНИЕ ......... <СТРЕЛКИ>" },
+    { 2, 7, "ОГОНЬ ВЛЕВО ............ <Z>" },
+    { 2, 9, "ОГОНЬ ВПРАВО ........... <X>" },
+    { 2, 11, "УРОВЕНЬ -1 / +1 .... <N>/<M>" },
+    { 2, 13, "КОНЕЦ ИГРЫ ........... <ESC>" },
+    { 2, 15, "ПОМОЩЬ ................. <H>" },
+    { 3, 19, "ФИЛИППОВ (ПРОГРАММА)," },
+    { 3, 21, "ПЕРЕВЕРЗЕВ (МУЛЬТИПЛИКАЦИЯ)," },
+    { 3, 23, "1988" },
+};
+#define HELP_N (sizeof help / sizeof help[0])
+#elif defined(X80_TARGET_SMS)
+/* Master System: джойпад, коды <conio.h> (sms.h): крестовина -- стрелки, кнопка 1 --
+ * '\n', кнопка 2 -- пробел, Pause -- ESC. Огонь -- кнопки, конец игры -- Pause, в демо
+ * кнопка -- игра, Pause -- помощь. Уровня с джойпада нет. */
+#define SMS 1
+#define DEMO_MENU " 1-ИГРА P-ПОМОЩЬ"
+static const struct help_line help[] = {
+    { 9, 0, "З О О П А Р К" },
+    { 1, 1, "------------------------------" },
+    { 2, 3, "ИГРА ............ <КНОПКА 1>" },
+    { 2, 5, "ДВИЖЕНИЕ ...... <КРЕСТОВИНА>" },
+    { 2, 7, "ОГОНЬ ВЛЕВО ..... <КНОПКА 1>" },
+    { 2, 9, "ОГОНЬ ВПРАВО .... <КНОПКА 2>" },
+    { 2, 11, "КОНЕЦ ИГРЫ ......... <PAUSE>" },
+    { 2, 13, "ПОМОЩЬ (В ДЕМО) .... <PAUSE>" },
+    { 3, 19, "ФИЛИППОВ (ПРОГРАММА)," },
+    { 3, 21, "ПЕРЕВЕРЗЕВ (МУЛЬТИПЛИКАЦИЯ)," },
+    { 3, 23, "1988" },
+};
+#define HELP_N (sizeof help / sizeof help[0])
 #else
 #define DEMO_MENU KEYS_DEMO_MENU
 #define help keys_help
@@ -208,6 +250,30 @@ u8 plat_key_index(u8 k) {
     case 0x1B: return 9;                            /* BREAK */
     }
     return 0;
+#elif defined(MSX)
+    switch (k) {
+    case 0x08: return 1;
+    case 0x18: return 2;
+    case 0x19: return 3;
+    case 0x1A: return 4;
+    case 'Z': case 'z': return 5;
+    case 'X': case 'x': return 6;
+    case 'N': case 'n': case '-': return 7;
+    case 'M': case 'm': case '+': return 8;
+    case 0x1B: return 9;
+    }
+    return 0;
+#elif defined(SMS)
+    switch (k) {
+    case 0x08: return 1;
+    case 0x18: return 2;
+    case 0x19: return 3;
+    case 0x1A: return 4;
+    case '\n': return 5;
+    case ' ': return 6;
+    case 0x1B: return 9;
+    }
+    return 0;
 #else
     return keys_index(k);
 #endif
@@ -220,6 +286,14 @@ u8 plat_demo_key(u8 k) {
     if (k == 0x1B) return 1;                        /* BREAK -- в Бейсик */
     if (k == 'H' || k == 'h') return 2;
     if (k == '\n') return 3;                        /* Enter */
+    return 0;
+#elif defined(MSX)
+    if (k == 'H' || k == 'h') return 2;
+    if (k == ' ') return 3;
+    return 0;
+#elif defined(SMS)
+    if (k == 0x1B) return 2;                        /* Pause -- помощь */
+    if (k == '\n' || k == ' ') return 3;
     return 0;
 #else
     return keys_demo(k);

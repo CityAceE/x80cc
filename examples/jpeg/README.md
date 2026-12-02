@@ -1,7 +1,8 @@
 # JPEG viewer
 
 Decodes a baseline JPEG on the 8080 and draws it block by block on the
-Specialist's colour screen.
+Specialist's colour screen - and, with x80cc 0.11.0 or newer, on the MSX and the
+Sega Master System.
 
 The decoder is [picojpeg](https://github.com/richgel999/picojpeg) by Rich
 Geldreich (public domain): `picojpeg.c` and `picojpeg.h` as they are, with no
@@ -18,6 +19,17 @@ x80cc --target=specialist -O2 -o view.rks view.c picojpeg.c
 or `build.bat`, with `x80cc` on the PATH or named in the `X80CC` variable.
 Load `view.rks` into the Specialist and run it from 0000h (in Emu80: File -
 Load and run).
+
+The MSX and the Master System get cartridges:
+
+```
+x80cc --target=msx -O2 -o view.rom view.c picojpeg.c
+x80cc --target=sms -O2 -o view.sms view.c picojpeg.c
+```
+
+Their screens are smaller - 256x192 on the MSX, a window of 224x120 on the
+Master System, whose video chip has room for 448 tiles - and a larger picture
+is cropped to its middle there rather than reduced.
 
 ## Your own picture
 

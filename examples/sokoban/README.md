@@ -18,8 +18,8 @@ through a window that follows the worker.
 
 ## Build
 
-You need x80cc 0.10.0 or newer and sjasmplus 1.24.0 or newer (sjasmplus.exe in
-`bin\` beside `x80cc.exe`).
+You need x80cc 0.11.0 or newer and sjasmplus 1.24.0 or newer (in `bin` beside
+`x80cc`).
 
 ```
 set X80CC=C:\path\to\x80cc\bin\x80cc.exe
@@ -42,6 +42,8 @@ If `levels.txt` changes, run `python x80\pack_levels.py` first.
 | Vector-06C | 16 colours, 16x16 cell |
 | Korvet | 8 colours, 32x16 narrow-pixel cell |
 | PK8000 | two colours of 16 per 8 pixels of a row |
+| MSX | SCREEN 2: two colours of 15 per 8 pixels of a row |
+| Sega Master System | 16 colours, a cell is four tiles of the video chip |
 | Specialist | a colour per 8 pixels of a row, on black: 8 colours, or 5 with `-DSOKOBAN_SP_5COLOURS` (`sokoban_specialist-5col.rks`, the magazine's 5-colour machine) |
 | ZX Spectrum 48/128 | two colours per 8x8 cell |
 | PK-01 Lviv, Ocean-240 | 4 colours on the whole screen |
@@ -51,4 +53,6 @@ If `levels.txt` changes, run `python x80\pack_levels.py` first.
 ## Keys
 
 Arrows walk (in CP/M also ^E ^X ^S ^D), R restarts the level, S skips it,
-Q quits (on the Specialist, to the monitor).
+Q quits (on the Specialist, to the monitor). On the Master System: the D-pad,
+button 1 restarts the level, button 2 skips it, Pause quits. The MSX and Master
+System builds need x80cc 0.11.0 or newer.

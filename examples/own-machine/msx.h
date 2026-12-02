@@ -1,7 +1,8 @@
 /* msx.h -- the MSX BIOS routines a program calls, declared as C functions.
  *
- * x80cc has no --target=msx, and none is needed: --target=bin gives plain 8080 code for any address,
- * which the MSX's Z80 runs as it is. What a program needs from the machine comes from its BIOS: the
+ * The guide's "A machine of your own", shown on the MSX (which has its own --target=msx too, with a
+ * fuller package: lib/bsp/msx.h): --target=bin gives plain 8080 code for any address, which the MSX's
+ * Z80 runs as it is. What a program needs from the machine comes from its BIOS: the
  * routines are at fixed addresses in the main ROM, which stays in page 0 while a cartridge runs.
  * [[x80::at]] declares each one as a function with no body: its address, the registers of the
  * arguments and of the result. msx.c builds putchar and getchar on them, so printf works.

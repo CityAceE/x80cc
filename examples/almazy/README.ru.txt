@@ -16,6 +16,8 @@
   ПК8000 ("Веста", "Хобби", "Сура")              almazy_pk8000.cas    (BLOAD"ALMAZY",R)
   ПК8020 "Корвет"                                almazy_korvet.kdi    (загрузочный диск)
   "Океан-240"                                    almazy_okean.com     (программа CP/M)
+  MSX, MSX2                                      almazy_msx.rom       (картридж)
+  Sega Master System                             almazy_sms.sms       (картридж)
   Радио-86РК, "Микроша", "Криста"                almazy_rk86.rkr, almazy_mikrosha.rkm, almazy_krista.rkm
   "Апогей БК-01Ц"                                almazy_apogey.rka
   "Партнер-01.01" с модулем МЦПГ                 almazy_partner.rkp   (I, потом G100)

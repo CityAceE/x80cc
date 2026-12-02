@@ -13,7 +13,8 @@
 
 #if defined(VECTOR06C) || defined(LVIV) || defined(ZX_SPECTRUM) || defined(PK8000) || \
     defined(PARTNER) || defined(APOGEY) || defined(RK86) || defined(MIKROSHA) || defined(KRISTA) || \
-    defined(CPM_TERM) || defined(KORVET) || defined(OKEAN)
+    defined(CPM_TERM) || defined(KORVET) || defined(OKEAN) || defined(MSX) || \
+    defined(MASTER_SYSTEM)
 #define TILE_ART_CONST const
 #else
 #define TILE_ART_CONST
@@ -99,6 +100,45 @@ static void make_cells(void) {
 }
 
 void tile_draw(uint8_t cx, uint8_t cy, uint8_t tile) { pk_gfx_cell(cx, cy, tile_dots[tile], tile_cols[tile]); }
+
+#elif defined(MSX)
+
+/* On the MSX as on the ПК8000: each row its two colours, the dots' in the high four bits, black in
+ * the low; the sixteen-colour pictures' RGBI as the video chip's colours. */
+static uint8_t tile_dots[TL_NUM][8], tile_cols[TL_NUM][8];
+
+static const uint8_t msx_of_rgbi[16] = {
+    MSX_BLACK, MSX_DARK_BLUE, MSX_DARK_GREEN, MSX_CYAN, MSX_DARK_RED, MSX_MAGENTA, MSX_DARK_YELLOW, MSX_GREY,
+    MSX_GREY, MSX_LIGHT_BLUE, MSX_LIGHT_GREEN, MSX_CYAN, MSX_LIGHT_RED, MSX_MAGENTA, MSX_LIGHT_YELLOW, MSX_WHITE,
+};
+
+static void make_cells(void) {
+    for (uint8_t t = 0; t < TL_NUM; t++)
+        for (uint8_t r = 0; r < 8; r++) {
+            tile_dots[t][r] = tile_art[t][2 * r + 1];
+            tile_cols[t][r] = MSX_INK(msx_of_rgbi[tile_col16[t][r] >> 4], MSX_BLACK);
+        }
+}
+
+void tile_draw(uint8_t cx, uint8_t cy, uint8_t tile) { msx_gfx_cell(cx, cy, tile_dots[tile], tile_cols[tile]); }
+
+#elif defined(MASTER_SYSTEM)
+
+/* On the Master System each picture is a tile, TILE_BASE + its number, made once: a row's dots in
+ * the colour of the row of the sixteen-colour pictures -- the palette is their RGBI (frames.c) --
+ * on black. */
+static void make_tiles(void) {
+    for (uint8_t t = 0; t < TL_NUM; t++) {
+        uint8_t tile[32], *p = tile;
+        for (uint8_t r = 0; r < 8; r++) {
+            uint8_t dots = tile_art[t][2 * r + 1], c = (uint8_t)(tile_col16[t][r] >> 4);
+            for (uint8_t plane = 1; plane < 16; plane <<= 1) *p++ = c & plane ? dots : 0;
+        }
+        sms_tile(TILE_BASE + t, tile);
+    }
+}
+
+void tile_draw(uint8_t cx, uint8_t cy, uint8_t tile) { sms_cell(cx, cy, TILE_BASE + tile); }
 
 #elif defined(KORVET)
 
@@ -599,8 +639,10 @@ void tiles_init(void) {
     make_planar();
 #elif defined(ZX_SPECTRUM)
     make_attrs();
-#elif defined(PK8000)
+#elif defined(PK8000) || defined(MSX)
     make_cells();
+#elif defined(MASTER_SYSTEM)
+    make_tiles();
 #elif defined(KORVET)
     /* the pictures as they are */
 #elif defined(PARTNER)
@@ -664,6 +706,10 @@ __attribute__((noinline)) static void draw_cell(uint8_t *c, uint8_t t) {
     zx_tile((uint8_t)(CAVE_X + i), (uint8_t)(CAVE_Y + y), tile_art[t], tile_attr[t]);
 #elif defined(PK8000)
     pk_gfx_cell((uint8_t)(CAVE_X + i), (uint8_t)(CAVE_Y + y), tile_dots[t], tile_cols[t]);
+#elif defined(MSX)
+    msx_gfx_cell((uint8_t)(CAVE_X + i), (uint8_t)(CAVE_Y + y), tile_dots[t], tile_cols[t]);
+#elif defined(MASTER_SYSTEM)
+    sms_cell((uint8_t)(CAVE_X + i), (uint8_t)(CAVE_Y + y), TILE_BASE + t);
 #elif defined(KORVET)
     kv_tile((uint8_t)(CAVE_X + i), (uint8_t)(CAVE_Y + y), tile_art[t]);
 #elif defined(PARTNER) || defined(APOGEY) || defined(RK86) || defined(MIKROSHA) || defined(KRISTA) || \
@@ -785,6 +831,12 @@ void text_draw(uint8_t cx, uint8_t cy, uint8_t color, const char *s) {
 #elif defined(PK8000)
 #define glyph_at(cx, cy, color, g) pk_gfx_glyph(cx, cy, color, g)
 #define char_at(cx, cy, color, c) pk_gfx_char(cx, cy, color, c)
+#elif defined(MSX)
+#define glyph_at(cx, cy, color, g) msx_gfx_glyph(cx, cy, color, g)
+#define char_at(cx, cy, color, c) msx_gfx_char(cx, cy, color, c)
+#elif defined(MASTER_SYSTEM)
+#define glyph_at(cx, cy, color, g) sms_draw(cx, cy, color, g)
+#define char_at(cx, cy, color, c) sms_draw_char(cx, cy, color, c)
 #elif defined(KORVET)
 #define glyph_at(cx, cy, color, g) kv_glyph(cx, cy, color, g)
 #define char_at(cx, cy, color, c) kv_char(cx, cy, color, c)

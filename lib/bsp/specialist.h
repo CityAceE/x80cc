@@ -94,9 +94,22 @@ unsigned int sp_clock(void);
 void sp_clock_wait(unsigned int frames);
 /* A square wave of 2 000 000 / divisor Hz from counter 0 on the speaker -- 2000 is 1 kHz -- or
  * none (sp_quiet), the speaker sp_beep's again. On the SP580 counter 2's output gates the tone:
- * these keep it open, and so does the clock while sp_clock is read. */
+ * these keep it open, and so does the clock while sp_clock is read.
+ *
+ * The MX2 hears counter 2 too -- the speaker is PC5 xor not(OUT0 or OUT2) -- and counter 1 clocks
+ * counter 2: so either two voices and no clock, or one voice and the clock, the program's choice.
+ *   two voices    sp_tone and sp_tone2 (2 000 000 / divisor Hz from counter 2, counter 1 halving
+ *                 the clock for it; to an even divisor), sp_quiet and sp_quiet2. sp_tone2 is
+ *                 false and does nothing once sp_clock_start has made counters 1 and 2 a clock.
+ *   one voice     sp_clock_start, then sp_tone and sp_quiet; sp_clock_start stops a second
+ *   and a clock   voice that was playing.
+ * The two voices are mixed by gates, not added: a louder one masks the other, and a note
+ * against itself in opposite phase is silence. On the SP580 counter 2 gates counter 0 instead,
+ * and sp_tone2 chops the first voice rather than sounding a second. */
 void sp_tone(unsigned int divisor);
 void sp_quiet(void);
+bool sp_tone2(unsigned int divisor);
+void sp_quiet2(void);
 
 /* The AY-3-8910 at ports 14h (data) and 15h (the register), where one is fitted -- without it
  * the ports are memory, 1414h and 1515h, and these write there. sp_ay sets register `reg`,

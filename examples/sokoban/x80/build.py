@@ -25,7 +25,7 @@ SOURCES = ['src/main.c', 'src/game-engine.c', 'src/level-parser.c', 'src/world.c
 # (bit 4 of port C) the eight-colour codes do not suit (x80-view.c, SOKOBAN_SP_5COLOURS).
 EXTRA = {'specialist-5col': ('specialist', '.rks', ['-DSOKOBAN_SP_5COLOURS'])}
 TARGETS = {'specialist': '.rks', 'vector': '.rom', 'lviv': '.lvt', 'zx': '.tap', 'zx128': '.tap',
-           'pk8000': '.cas', 'korvet': '.kdi', 'okean': '.com', 'rk86': '.rkr', 'rk86-16k': '.rkr', 'mikrosha': '.rkm',
+           'pk8000': '.cas', 'korvet': '.kdi', 'okean': '.com', 'msx': '.rom', 'sms': '.sms', 'rk86': '.rkr', 'rk86-16k': '.rkr', 'mikrosha': '.rkm',
            'krista': '.rkm', 'apogey': '.rka', 'partner': '.rkp', 'cpm': '.com', 'test': '.bin'}
 
 

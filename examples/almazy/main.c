@@ -154,6 +154,82 @@ static bool any_key(void) {
 
 static void short_pause(void) { pk_wait(4); }
 
+#elif defined(MSX)
+
+/* The keyboard's matrix as the BIOS reads it (lib/bsp/msx.h), a pressed key 1 here: row 8 the space
+ * bar and the arrows, row 7 ESC and RETURN, rows 0 and 1 the digits -- the ПК8000's. */
+static uint8_t kbd_row(uint8_t row) { return (uint8_t)~msx_snsmat(row); }
+
+static uint8_t read_keys(void) {
+    uint8_t a = kbd_row(8), k = 0;
+    if (a & 0x20) k |= K_UP;
+    if (a & 0x40) k |= K_DOWN;
+    if (a & 0x10) k |= K_LEFT;
+    if (a & 0x80) k |= K_RIGHT;
+    if (a & 0x01) k |= K_SNAP;
+    if (kbd_row(7) & 0x04) k |= K_GIVEUP;
+    return k;
+}
+
+static uint8_t read_digit(void) {
+    uint8_t lo = kbd_row(0), hi = kbd_row(1);
+    for (uint8_t d = 1; d <= 7; d++)
+        if (lo & (1u << d)) return d;
+    if (hi & 1) return 8;
+    if (hi & 2) return 9;
+    return 0;
+}
+
+static bool enter_down(void) { return (kbd_row(7) & 0x80) != 0 || (kbd_row(8) & 0x01) != 0; }
+
+static bool any_key(void) {
+    for (uint8_t row = 0; row < 9; row++)
+        if (kbd_row(row)) return true;
+    return false;
+}
+
+static void short_pause(void) { msx_wait(4); }
+
+#elif defined(MASTER_SYSTEM)
+
+/* The first joypad (lib/bsp/sms.h): the D-pad walks, button 1 with it takes the cell beside, button
+ * 2 starts; Pause gives up. No digits: on the title, left and right choose the first cave. */
+static uint8_t read_keys(void) {
+    uint8_t p = sms_joypad(), k = 0;
+    if (p & SMS_UP) k |= K_UP;
+    if (p & SMS_DOWN) k |= K_DOWN;
+    if (p & SMS_LEFT) k |= K_LEFT;
+    if (p & SMS_RIGHT) k |= K_RIGHT;
+    if (p & SMS_BUTTON1) k |= K_SNAP;
+    if (sms_paused) {
+        sms_paused = 0;
+        k |= K_GIVEUP;
+    }
+    return k;
+}
+
+/* Left and right step the cave the title shows, one press one step: the digit is the cave's number
+ * as it was, one more or one less (main.c, title). */
+static uint8_t title_cave_shown;
+
+static uint8_t read_digit(void) {
+    static uint8_t held;
+    uint8_t p = sms_joypad() & (SMS_LEFT | SMS_RIGHT), d = 0;
+    if (p && !held) {
+        uint8_t n = title_cave_shown;
+        if (p & SMS_RIGHT) d = n < 9 ? (uint8_t)(n + 1) : 9;
+        else d = n > 1 ? (uint8_t)(n - 1) : 1;
+    }
+    held = p;
+    return d;
+}
+
+static bool enter_down(void) { return (sms_joypad() & (SMS_BUTTON1 | SMS_BUTTON2)) != 0; }
+
+static bool any_key(void) { return sms_joypad() != 0 || sms_paused; }
+
+static void short_pause(void) { sms_wait(4); }
+
 #elif defined(KORVET)
 
 /* The keyboard's matrix (lib/bsp/korvet.h): the arrows on the keypad's rows 8 and 9, the space bar
@@ -558,7 +634,15 @@ enum {
 #define TITLE_START "ВК ИЛИ ПРОБЕЛ - НАЧАТЬ"
 #define TITLE_WALK "СТРЕЛКИ - ХОДИТЬ"
 #endif
-#if defined(LVIV)
+#if defined(MASTER_SYSTEM)
+#undef TITLE_HOW
+#define TITLE_HOW "КНОПКА 1+КРЕСТ - ВЗЯТЬ"
+#undef TITLE_START
+#undef TITLE_WALK
+#define TITLE_START "КНОПКА 2 - НАЧАТЬ"
+#define TITLE_WALK "КРЕСТОВИНА - ХОДИТЬ"
+#define TITLE_GIVEUP "PAUSE - СДАТЬСЯ"
+#elif defined(LVIV)
 #define TITLE_GIVEUP "СТР - СДАТЬСЯ"
 #elif defined(CPM_TERM)
 #define TITLE_GIVEUP "Q - СДАТЬСЯ"
@@ -596,6 +680,9 @@ static void title_cave_number(uint8_t n) {
     uint8_t x = (uint8_t)((SCREEN_COLS - 8) / 2);
     text_draw(x, TITLE_CAVE_Y, COL_YELLOW, "ПЕЩЕРА ");
     number_draw((uint8_t)(x + 7), TITLE_CAVE_Y, COL_WHITE, (uint32_t)n + 1, 1);
+#ifdef MASTER_SYSTEM
+    title_cave_shown = (uint8_t)(n + 1);
+#endif
 }
 
 enum { TITLE_DEMO = 0xFF };
@@ -617,7 +704,11 @@ static uint8_t title(uint8_t start) {
     centred(TITLE_LINES_Y + 3, COL_CYAN, TITLE_HOW);
     centred(TITLE_LINES_Y + 4, COL_CYAN, TITLE_GIVEUP);
     title_cave_number(start);
+#ifdef MASTER_SYSTEM
+    centred(TITLE_KEYS_Y, COL_YELLOW, "(ВЛЕВО, ВПРАВО)");
+#else
     centred(TITLE_KEYS_Y, COL_YELLOW, "(КЛАВИШИ 1-6)");
+#endif
     centred(TITLE_START_Y, COL_GREEN, TITLE_START);
     centred(TITLE_CREDIT_Y, COL_MAGENTA, "НАПИСАНО НА СИ, КОМПИЛЯТОР X80CC");
     centred(TITLE_CREDIT_Y + 1, COL_BLUE, "ПО МОТИВАМ BOULDER DASH (1984)");

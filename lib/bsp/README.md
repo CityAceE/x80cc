@@ -2,7 +2,7 @@
 
 The code that connects x80cc programs to each machine: the screen, the
 keyboard, the sound, the timer. It is ordinary C, the same files as in
-`lib/bsp/` of the x80cc archive. These here are from release 0.10.0 and are
+`lib/bsp/` of the x80cc archive. These here are from release 0.11.0 and are
 updated with each release.
 
 You do not need to add these files to your build yourself. When you build with

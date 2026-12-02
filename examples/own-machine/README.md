@@ -1,8 +1,9 @@
-# MSX: a machine x80cc does not know
+# A machine of your own, shown on the MSX
 
-x80cc has no `--target=msx`, and this example shows that none is needed.
-`--target=bin` gives plain 8080 code for any address, and the MSX's Z80 runs
-it as it is. The rest is three small files:
+x80cc 0.11.0 has `--target=msx`, but a machine needs no target of its own to
+be programmed: this example shows how, on the MSX. `--target=bin` gives plain
+8080 code for any address, and the MSX's Z80 runs it as it is. The rest is
+three small files:
 
 | File | What it does |
 |---|---|
@@ -40,9 +41,5 @@ The same steps work for any machine with an 8080 or a Z80: your own `putchar`
 through the machine's ROM, `--target=bin` with addresses in its free RAM, and
 a short script that makes a file the machine can load. If your machine works
 this way, tell us: it can become a `--target` of its own.
-
-The colour Tetris builds for the MSX the same way: its section in
-[tetris.c](../tetris/) is built with `-DTETRIS_MSX`, and `mkrom.py` makes the
-cartridge. See the [tetris](../tetris/) README.
 
 Needs x80cc 0.10.0 or newer and Python 3.

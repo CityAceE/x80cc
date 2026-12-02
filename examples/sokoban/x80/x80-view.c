@@ -507,6 +507,136 @@ static void m_text(uint8_t cx, uint8_t cy, uint8_t c, const char *s) {
 static char m_key(void) { return cgetc(); }
 static void m_sleep(unsigned s) { pk_wait((uint16_t)(50u * s)); }
 
+#elif defined(X80_TARGET_MSX)
+/* ------------------------------------------------------------------------- */
+/* MSX: SCREEN 2, two colours of fifteen for each eight dots of a row        */
+/* ------------------------------------------------------------------------- */
+#include <conio.h>
+#include <msx.h>
+
+#define SCREEN_COLS 32
+#define SCREEN_ROWS 24
+#define CELL_W 2
+#define CELL_H 2
+
+/* RGBI as the video chip's colours: the dark ones and the bright, brown as dark red -- its dark
+ * yellow is hardly told from the yellow of a crate's frame -- the greys its grey. */
+static const uint8_t msx_of_rgbi[16] = {
+    MSX_BLACK, MSX_DARK_BLUE, MSX_DARK_GREEN, MSX_CYAN, MSX_DARK_RED, MSX_MAGENTA, MSX_DARK_RED, MSX_GREY,
+    MSX_GREY, MSX_LIGHT_BLUE, MSX_LIGHT_GREEN, MSX_CYAN, MSX_LIGHT_RED, MSX_MAGENTA, MSX_LIGHT_YELLOW, MSX_WHITE,
+};
+
+/* A picture as four cells, each eight rows of dots and their colour bytes, as on the ПК8000: the
+ * colour most of the row's dots have, the dots', and the next, the background's. */
+static uint8_t dots[VIEW_TILE_MAX][4][8], cols[VIEW_TILE_MAX][4][8];
+
+static void m_init(void) {
+    msx_gfx();
+    for (uint8_t t = 0; t < VIEW_TILE_MAX; t++)
+        for (uint8_t q = 0; q < 4; q++)
+            for (uint8_t r = 0; r < 8; r++) {
+                uint8_t c8[8], fg = MSX_BLACK, bg = MSX_BLACK, nfg = 0, nbg = 0;
+                for (uint8_t x = 0; x < 8; x++)
+                    c8[x] = msx_of_rgbi[px(t, (uint8_t)((q & 1) * 8 + x), (uint8_t)((q >> 1) * 8 + r))];
+                for (uint8_t i = 0; i < 8; i++) {
+                    uint8_t n = 0;
+                    for (uint8_t j = 0; j < 8; j++) n += c8[j] == c8[i];
+                    if (c8[i] != MSX_BLACK && n > nfg) fg = c8[i], nfg = n;
+                }
+                for (uint8_t i = 0; i < 8; i++) {
+                    uint8_t n = 0;
+                    for (uint8_t j = 0; j < 8; j++) n += c8[j] == c8[i];
+                    if (c8[i] != fg && n > nbg) bg = c8[i], nbg = n;
+                }
+                uint8_t d = 0;
+                for (uint8_t x = 0; x < 8; x++)
+                    if (c8[x] == fg) d |= (uint8_t)(0x80u >> x);
+                dots[t][q][r] = d;
+                cols[t][q][r] = MSX_INK(fg, bg);
+            }
+}
+
+static void m_cls(void) { msx_gfx_cls(); }
+
+static void m_tile(uint8_t cx, uint8_t cy, uint8_t t) {
+    msx_gfx_cell(cx, cy, dots[t][0], cols[t][0]);
+    msx_gfx_cell((uint8_t)(cx + 1), cy, dots[t][1], cols[t][1]);
+    msx_gfx_cell(cx, (uint8_t)(cy + 1), dots[t][2], cols[t][2]);
+    msx_gfx_cell((uint8_t)(cx + 1), (uint8_t)(cy + 1), dots[t][3], cols[t][3]);
+}
+
+static void m_text(uint8_t cx, uint8_t cy, uint8_t c, const char *s) {
+    while (*s) msx_gfx_char(cx++, cy, msx_of_rgbi[c | 8], *s++);
+}
+
+static char m_key(void) { return cgetc(); }
+static void m_sleep(unsigned s) { msx_wait((uint16_t)(50u * s)); }
+
+#elif defined(X80_TARGET_SMS)
+/* ------------------------------------------------------------------------- */
+/* Master System: tiles of sixteen colours, the palette the pictures' RGBI   */
+/* ------------------------------------------------------------------------- */
+#include <conio.h>
+#include <sms.h>
+
+#define SCREEN_COLS 32
+#define SCREEN_ROWS 24
+#define CELL_W 2
+#define CELL_H 2
+#define KEYS_TEXT "1-AGAIN 2-SKIP P-QUIT"
+
+/* Picture t is tiles TILES + 4t .. 4t + 3, its four quarters, made once with each dot's own colour:
+ * the palette is RGBI, a dark colour's channels 2, a bright one's 3 and the others 1, grey 1,
+ * brown red 2 and green 1. The text is sms_draw's, from the tiles after them. */
+#define TILES 0x60u
+
+static void m_init(void) {
+    for (uint8_t c = 0; c < 16; c++) {
+        uint8_t on = c & 8 ? 3 : 2, off = c & 8 ? 1 : 0;
+        uint8_t r = c & 4 ? on : off, g = c & 2 ? on : off, b = c & 1 ? on : off;
+        if (c == C_BROWN) g = 1;
+        sms_color(c, SMS_RGB(r, g, b));
+    }
+    for (uint8_t t = 0; t < VIEW_TILE_MAX; t++)
+        for (uint8_t q = 0; q < 4; q++) {
+            uint8_t tile[32], *p = tile;
+            for (uint8_t r = 0; r < 8; r++) {
+                uint8_t c8[8];
+                for (uint8_t x = 0; x < 8; x++) c8[x] = px(t, (uint8_t)((q & 1) * 8 + x), (uint8_t)((q >> 1) * 8 + r));
+                for (uint8_t plane = 1; plane < 16; plane <<= 1) {
+                    uint8_t b = 0;
+                    for (uint8_t x = 0; x < 8; x++)
+                        if (c8[x] & plane) b |= (uint8_t)(0x80u >> x);
+                    *p++ = b;
+                }
+            }
+            sms_tile((uint16_t)(TILES + t * 4u + q), tile);
+        }
+    sms_draw_from = TILES + 4u * VIEW_TILE_MAX;
+}
+
+static void m_cls(void) { sms_cls(); }
+
+static void m_tile(uint8_t cx, uint8_t cy, uint8_t t) {
+    uint16_t n = TILES + t * 4u;
+    sms_cell(cx, cy, n);
+    sms_cell((uint8_t)(cx + 1), cy, (uint16_t)(n + 1));
+    sms_cell(cx, (uint8_t)(cy + 1), (uint16_t)(n + 2));
+    sms_cell((uint8_t)(cx + 1), (uint8_t)(cy + 1), (uint16_t)(n + 3));
+}
+
+static void m_text(uint8_t cx, uint8_t cy, uint8_t c, const char *s) {
+    while (*s) sms_draw_char(cx++, cy, c, *s++);
+}
+
+/* The joypad's keys as <conio.h> gives them (sms.h): the D-pad the arrows, button 1 Enter, button
+ * 2 the space, Pause the escape -- the level again, skipped, the game over. */
+static char m_key(void) {
+    char k = cgetc();
+    return k == '\n' ? 'R' : k == ' ' ? 'S' : k == 0x1B ? 'Q' : k;
+}
+static void m_sleep(unsigned s) { sms_wait((uint16_t)(50u * s)); }
+
 #elif defined(X80_TARGET_SPECIALIST)
 /* ------------------------------------------------------------------------- */
 /* Специалист: a colour for each eight dots of a row, on black               */
@@ -856,7 +986,10 @@ static void status(uint8_t level) {
     buf[n] = 0;
     m_text(0, 0, C_YELLOW, "LEVEL");
     m_text(6, 0, C_WHITE, buf);
-    m_text((uint8_t)(SCREEN_COLS - 22), 0, C_LCYAN, "R-AGAIN S-SKIP Q-QUIT");
+#ifndef KEYS_TEXT
+#define KEYS_TEXT "R-AGAIN S-SKIP Q-QUIT"
+#endif
+    m_text((uint8_t)(SCREEN_COLS - 22), 0, C_LCYAN, KEYS_TEXT);
 }
 
 bool view_new_level(struct view *view, struct world *world) {

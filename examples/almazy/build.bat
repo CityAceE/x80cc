@@ -28,6 +28,12 @@ call :one krista rkm
 call :one apogey rka
 "%X80CC%" --target=partner --org=0x100 %OPT% -o "%OUT%\almazy_partner.rkp" %FRAMES%
 if errorlevel 1 set FAILED=1
+rem The MSX and the Master System, cartridges: x80cc 0.11.0 or newer.
+"%X80CC%" --list-targets | findstr /b /c:"  msx " >nul
+if not errorlevel 1 (
+    call :one msx rom
+    call :one sms sms
+)
 call :one cpm com
 if %FAILED%==1 exit /b 1
 exit /b 0

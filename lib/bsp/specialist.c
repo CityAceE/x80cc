@@ -251,6 +251,50 @@ void sp_quiet(void) {
     sp_pit[0] = 0;
 }
 
+/* The second voice (specialist.h): counter 1 halves the 2 MHz in mode 2, counter 2 -- which its
+ * output clocks -- divides that in mode 3, a square wave of 1 MHz / (divisor / 2). Not once the
+ * clock runs: the two want counters 1 and 2. A program that calls sp_tone2 has sp_tone and
+ * sp_quiet in the two voices' versions below instead of those above (spec_start.asm): a program
+ * that does not, not a byte more. */
+static bool sp_two_voices; /* counters 1 and 2 the second voice, as sp_tone2 set them */
+
+bool sp_tone2(unsigned int divisor) {
+    if (sp_clock_on) return false;
+    unsigned int half = divisor >> 1;
+    if (half < 2) half = 2;
+    if (!sp_two_voices) {
+        sp_two_voices = true;
+        sp_pit[3] = 0x74; /* counter 1: both bytes, mode 2: a pulse every 2 clocks */
+        sp_pit[1] = 2;
+        sp_pit[1] = 0;
+    }
+    sp_pit[3] = 0xB6; /* counter 2: both bytes, mode 3, a square wave */
+    sp_pit[2] = (unsigned char)half;
+    sp_pit[2] = (unsigned char)(half >> 8);
+    return true;
+}
+
+void sp_quiet2(void) {
+    if (sp_two_voices && !sp_clock_on) sp_pit[3] = 0x90; /* counter 2 in mode 0, no count: low */
+}
+
+/* sp_tone with the second voice playing: counter 2 left alone. */
+void __x80_sp_tone_two(unsigned int divisor) {
+    if (!sp_clock_on && !sp_two_voices) sp_pit[3] = 0x90;
+    sp_pit[3] = 0x36;
+    sp_pit[0] = (unsigned char)divisor;
+    sp_pit[0] = (unsigned char)(divisor >> 8);
+}
+
+/* sp_quiet with the second voice playing: the MX2 hears not(OUT0 or OUT2), so counter 0 silent is
+ * its output low -- mode 0 with no count -- or the second voice would be silenced with it. */
+void __x80_sp_quiet_two(void) {
+    sp_pit[3] = 0x30;
+    if (sp_two_voices && !sp_clock_on) return;
+    sp_pit[0] = 1;
+    sp_pit[0] = 0;
+}
+
 /* The AY (specialist.h). A frame interrupt between the register's number and its value can lose
  * the value on the real board: with interrupts in the program, none comes between. */
 #define SP_OUT(port, v) __asm__ volatile("OUT (%1),A" : : "a"((unsigned char)(v)), "n"(port) : "cc")

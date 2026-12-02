@@ -43,6 +43,62 @@ static bool pk_any_key(void) {
         if (pk_kbd_row(row)) return true;
     return false;
 }
+#elif defined(MSX) || defined(MASTER_SYSTEM)
+/* The MSX's PSG and the Master System's SN76489 play a note by themselves, of 1789773 / 16 Hz
+ * and 3579545 / 32 Hz over its number: both 0.0746 of the Vector's divisor, which is of 1.5 MHz. */
+#define TONE_OF(d) ((uint16_t)((uint32_t)(d) * 191u / 2560u))
+#ifdef MSX
+#define FRAMES ((uint8_t)MSX_JIFFY)
+#define ANY_KEY() msx_any_key()
+#define SOUND(n) msx_tone(0, n, 12)
+#define SILENCE() msx_quiet()
+
+static bool msx_any_key(void) {
+    for (uint8_t row = 0; row < 9; row++)
+        if ((uint8_t)~msx_snsmat(row)) return true;
+    return false;
+}
+#else
+#define FRAMES ((uint8_t)sms_frames)
+#define ANY_KEY() (sms_joypad() != 0 || sms_paused)
+#define SOUND(n) sms_tone(0, n, 12)
+#define SILENCE() sms_quiet()
+
+/* RGBI, the sixteen-colour pictures' -- bit 3 bright, then red, green and blue -- as the chip's:
+ * a dark colour's channels 2, a bright one's 3 and the others 1; grey, bright black, 1; brown, the
+ * dark yellow, red 2 and green 1. */
+void platform_init(void) {
+    for (uint8_t c = 0; c < 16; c++) {
+        uint8_t on = c & 8 ? 3 : 2, off = c & 8 ? 1 : 0;
+        uint8_t r = c & 4 ? on : off, g = c & 2 ? on : off, b = c & 1 ? on : off;
+        if (c == 6) g = 1;
+        sms_color(c, SMS_RGB(r, g, b));
+    }
+    sms_draw_from = TILE_BASE + TL_NUM;
+    sms_cls();
+}
+#endif
+
+static void wait_until(uint8_t until) {
+    while ((int8_t)(uint8_t)(FRAMES - until) < 0) __asm__ volatile("HALT");
+}
+
+static uint16_t playing;
+
+static void BEEP(uint8_t until, uint16_t n) {
+    if (n != playing) {
+        SOUND(n);
+        playing = n;
+    }
+    wait_until(until);
+}
+
+static void QUIET(void) {
+    if (playing) {
+        SILENCE();
+        playing = 0;
+    }
+}
 #elif defined(KORVET)
 #define FRAMES ((uint8_t)kv_frames)
 #define ANY_KEY() kv_any_key()

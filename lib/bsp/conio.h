@@ -2,7 +2,8 @@
  *
  * A program that keeps to these and to printf and getchar builds for each of them as it is, with
  * no #ifdef: the Специалист, the Радио-86РК and its kin, the Вектор-06Ц, the Львов, the ZX
- * Spectrum, the ПК8000, the Корвет, the Океан-240. The names are cc65's, which the 8-bit machines' C programs know. Each machine's
+ * Spectrum, the ПК8000, the Корвет, the Океан-240, the MSX, the Master System (whose keys are its
+ * joypad's: the arrows, Enter and space, the escape for Pause). The names are cc65's, which the 8-bit machines' C programs know. Each machine's
  * board support package has them, over its own: sp_cls, rk_locate, vc_keys and so on are still
  * there for what only one machine has.
  *
@@ -21,10 +22,10 @@
 #elif defined(X80_TARGET_VECTOR) || defined(X80_TARGET_LVIV) || defined(X80_TARGET_OKEAN)
 #define CON_COLS 32
 #define CON_ROWS 32
-#elif defined(X80_TARGET_ZX) || defined(X80_TARGET_ZX128)
+#elif defined(X80_TARGET_ZX) || defined(X80_TARGET_ZX128) || defined(X80_TARGET_SMS)
 #define CON_COLS 32
 #define CON_ROWS 24
-#elif defined(X80_TARGET_PK8000)
+#elif defined(X80_TARGET_PK8000) || defined(X80_TARGET_MSX)
 #define CON_COLS 40
 #define CON_ROWS 24
 #elif defined(X80_TARGET_KORVET)

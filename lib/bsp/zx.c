@@ -2,8 +2,6 @@
 #include "zx.h"
 #include "conio.h"
 
-#include "font8x8.c"
-
 void zx_wait_until(uint8_t until) {
     while ((int8_t)(uint8_t)(zx_frames - until) < 0) __asm__ volatile("HALT");
 }
@@ -40,10 +38,11 @@ void zx_glyph(uint8_t cx, uint8_t cy, uint8_t attr, const uint8_t *shape) {
 }
 
 void zx_char(uint8_t cx, uint8_t cy, uint8_t attr, char ch) {
-    int c = (unsigned char)ch;
-    if (c >= 'a' && c <= 'z') c -= 0x20;
-    if (c < SP_FONT_FIRST || c > SP_FONT_LAST) c = ' ';
-    zx_glyph(cx, cy, attr, &sp_font8x8[(c - SP_FONT_FIRST) * 8]);
+    /* The ROM's own font, 20h to 7Fh at 3D00h, lowercase too (60h is the pound sign, 7Fh the
+     * copyright sign): nothing of the program's memory spent on one. */
+    uint8_t c = (uint8_t)ch;
+    if (c < 0x20u || c > 0x7Fu) c = ' ';
+    zx_glyph(cx, cy, attr, (const uint8_t *)0x3D00u + (uint16_t)(c - 0x20u) * 8u);
 }
 
 uint8_t zx_kbd(uint8_t half) {
