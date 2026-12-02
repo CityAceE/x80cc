@@ -9,8 +9,9 @@ x86-64. This repository is
 the place for bug reports, questions and feedback, and it holds the sources of
 the example programs built with x80cc: [examples/](examples/) - Tetris, the
 games Almazy, Zoo and Sokoban, a JPEG viewer, each with a README. It also
-holds the code that connects programs to each machine (screen, keyboard,
-sound): [lib/bsp/](lib/bsp/). Improvements to it are welcome.
+holds the code that connects programs to each machine: the screen, keyboard
+and sound in [lib/bsp/](lib/bsp/), and the startup code, what runs before and
+after `main`, in [lib/crt/](lib/crt/). Improvements to them are welcome.
 
 ## What it is
 
@@ -60,7 +61,8 @@ x80cc - оптимизирующий компилятор C23 для Intel 8080 
 принимаются сообщения об ошибках, вопросы и пожелания (писать можно по-русски)
 и лежат исходники программ-примеров, собранных x80cc: [examples/](examples/) -
 тетрис, игры "Алмазы", "Зоопарк" и Sokoban, просмотрщик JPEG. Здесь же код
-поддержки машин (экран, клавиатура, звук): [lib/bsp/](lib/bsp/). Его улучшения
+поддержки машин: экран, клавиатура и звук - в [lib/bsp/](lib/bsp/), стартовый код, что
+выполняется до и после `main`, - в [lib/crt/](lib/crt/). Их улучшения
 приветствуются.
 
 - **Ошибка** - Issues, шаблон **Bug report**: вывод `x80cc --version`, цель и

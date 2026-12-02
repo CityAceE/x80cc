@@ -1,0 +1,81 @@
+;; cpm_start.asm -- what runs before main in a CP/M 2.2 program (a .COM file).
+;
+; CP/M loads the program at 0x100 and calls it with the BDOS's entry at 5; the program may use
+; memory up to the BDOS, whose address is at 6. The objects that start as zeros go just below
+; __x80_bss_top, which is fixed when the program is assembled -- 0xD000, under the BDOS of any
+; CP/M with 56 KB or more of memory -- and the stack below them. main's return, exit, _Exit and
+; abort end in a warm boot (JP 0). putchar writes a character with BDOS function 2, a newline as
+; CR LF, as CP/M's console wants; getchar reads one with function 1.
+;
+;   x80cc -S -O2 --no-startup -o prog.s prog.c
+;   sjasmplus --i8080 --raw=prog.com lib/crt/cpm_start.asm prog.s <libraries> \
+;             lib/crt/runtime.asm lib/crt/runtime32.asm
+
+    device NOSLOT64K
+    org 0x0100
+
+    DEFINE X80_EXIT_DEFINED     ; so that the runtime leaves __x80_exit to this file
+
+    IFDEF X80_BSS_TOP
+__x80_bss_top EQU X80_BSS_TOP
+    ELSE
+__x80_bss_top EQU 0xD000
+    ENDIF
+__x80_bss_off = 0
+__x80_xlat_head = 0         ; the chain of the program's function -> interrupt copy tables
+
+__x80_cpm_start:
+    LD   HL,(__x80_bss_top-__x80_bss_size) & 0FFFFH
+    LD   SP,HL          ; the stack below them
+    LD   BC,__x80_bss_size
+__x80_clear:
+    LD   A,B
+    OR   C
+    JP   Z,__x80_cleared
+    LD   (HL),0
+    INC  HL
+    DEC  BC
+    JP   __x80_clear
+__x80_cleared:
+    IF EXIST __x80_main_args
+    CALL __x80_cpm_args     ; HL = argc, DE = argv: the command line's words (runtime.asm)
+    ELSE
+    LD   HL,0               ; argc: no arguments
+    LD   DE,__x80_argv      ; argv: argv[argc], argv[0] here, is the null pointer C requires
+    ENDIF
+    CALL _main
+    IFUSED _atexit
+    JP   _exit              ; returning from main is exit(its value): what atexit registered runs
+    ENDIF
+__x80_exit:
+    JP   0                  ; a warm boot: back to CP/M
+
+; int putchar(int c): the character in L, given back in HL.
+_putchar:
+    PUSH HL
+    LD   A,L
+    CP   10
+    JP   NZ,__x80_putc
+    LD   E,13               ; a newline is CR LF on CP/M's console
+    LD   C,2
+    CALL 5
+    POP  HL
+    PUSH HL
+__x80_putc:
+    LD   E,L
+    LD   C,2
+    CALL 5
+    POP  HL
+    RET
+
+; int getchar(void): a character from the console with BDOS function 1, which echoes it; ^Z,
+; CP/M's end of a text, is EOF.
+_getchar:
+    LD   C,1
+    CALL 5
+    LD   L,A
+    LD   H,0
+    CP   1AH
+    RET  NZ
+    LD   HL,-1
+    RET

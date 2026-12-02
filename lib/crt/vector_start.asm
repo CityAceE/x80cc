@@ -1,0 +1,72 @@
+; vector_start.asm -- what runs before main, on the Вектор-06Ц.
+;
+; A program for this machine is a .rom: a binary loaded at 0100h and started there, with the
+; boot ROM switched off, interrupts disabled, the registers and the stack undefined
+; (Emu80's loader and the machine's own boot ROM both do that). Addresses 0000h to 00FFh are the
+; program's to fill: 0038h is where the frame interrupt goes, and the frame interrupt is
+; what this machine has instead of a clock.
+;
+; Memory: 0100h up to 7FFFh is the program's -- code, data and stack -- and 8000h to FFFFh is
+; the screen, four planes of 8 KB. The objects that start as zeros are not in the image: they are
+; at the top of the program's part, just below 8000h, and the stack is below them (the C
+; library's heap is above the image). Assembled before the compiler's output and before the
+; runtime, so that this is what lands at 0100h.
+;
+; The frame interrupt handler, _vc_isr, is the BSP's (lib/bsp/vector06c.c); the jump to it is put
+; at 0038h here, and interrupts are enabled by the program itself, in vc_init, once the screen is ready.
+
+    device NOSLOT64K
+    org 0x0100
+
+    DEFINE X80_EXIT_DEFINED     ; __x80_exit below is how exit() ends here too
+
+    IFDEF X80_BSS_TOP
+__x80_bss_top EQU X80_BSS_TOP
+    ELSE
+__x80_bss_top EQU 0x8000
+    ENDIF
+__x80_bss_off = 0
+__x80_xlat_head = 0         ; the chain of the program's function -> interrupt copy tables
+
+__x80_entry:
+__x80_boot:
+    DI
+    LD   HL,(__x80_bss_top-__x80_bss_size) & 0FFFFH
+    LD   SP,HL              ; the stack below the zeroed objects
+    LD   BC,__x80_bss_size
+__x80_clear:
+    LD   A,B
+    OR   C
+    JP   Z,__x80_cleared
+    LD   (HL),0
+    INC  HL
+    DEC  BC
+    JP   __x80_clear
+__x80_cleared:
+    LD   A,88H              ; the first PPI: A and B out, C's low half out, its high half in
+    OUT  (00H),A
+    XOR  A
+    OUT  (02H),A            ; black border, 256 dots across
+    DEC  A
+    OUT  (03H),A            ; the screen where it belongs, no keyboard row selected
+    LD   A,30H              ; the timer's first counter, mode 0 and no count: silence
+    OUT  (08H),A
+    LD   A,0C3H             ; JMP _vc_isr at 0038h
+    LD   (0038H),A
+    LD   HL,_vc_isr
+    LD   (0039H),HL
+    IFDEF X80_PLATFORM_INIT
+    CALL _x80_platform_init ; what the program's platform sets up before main (-DX80_PLATFORM_INIT)
+    ENDIF
+    LD   HL,0               ; argc: no arguments
+    LD   DE,__x80_argv      ; argv: argv[argc], argv[0] here, is the null pointer C requires
+    CALL _main
+    IFUSED _atexit
+    JP   _exit              ; returning from main is exit(its value): what atexit registered runs
+    ENDIF
+__x80_exit:
+    ; A program that returns from main has nothing to return to: it waits, with the interrupt
+    ; going, which changes nothing on the screen.
+    EI
+    HALT
+    JP   __x80_exit

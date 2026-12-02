@@ -21,6 +21,8 @@ add your own interrupt handler, or fix something.
 | `korvet.h`, `korvet.c` | PK8020 Korvet | `korvet` |
 | `okean.h`, `okean.c` | Okean-240 | `okean` |
 | `rk86.h`, `rk86.c` | Radio-86RK, Mikrosha, Krista, Apogey BK-01, Partner 01.01 | `rk86`, `rk86-16k`, `mikrosha`, `krista`, `apogey`, `partner` |
+| `msx.h`, `msx.c` | MSX, MSX2 | `msx` |
+| `sms.h`, `sms.c` | Sega Master System | `sms` |
 | `conio.h` | all of the above | |
 | `font8x8.c` | the 8x8 font for the machines that draw text themselves | |
 
@@ -30,5 +32,5 @@ provides the same console functions on every machine (`clrscr`, `gotoxy`,
 these and `printf` builds for any of the machines without `#ifdef`.
 
 If you have improved a machine's code, open an issue or a pull request: the
-improvement can go into the next release. The startup code (`lib/crt/` in the
-archive) is not here: it is in the x80cc archive.
+improvement can go into the next release. The startup code, what runs before
+and after `main`, is in [lib/crt/](../crt/).
