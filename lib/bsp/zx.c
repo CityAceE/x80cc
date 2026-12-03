@@ -193,5 +193,40 @@ char cgetc(void) {
     }
 }
 
+/* stdin is the keyboard, a line at a time, as a terminal gives it: what is typed is shown,
+ * DELETE (CAPS SHIFT and 0) rubs the last character out, and the line is handed over, its '\n'
+ * included, when ENTER is pressed -- so scanf and fgets read from it. */
+static char con_line[ZX_COLS];
+static uint8_t con_line_len, con_line_pos;
+
+int getchar(void) {
+    if (con_line_pos == con_line_len) {
+        con_line_len = con_line_pos = 0;
+        for (;;) {
+            char k = cgetc();
+            if (k == '\n') {
+                putchar('\n');
+                con_line[con_line_len++] = '\n';
+                break;
+            }
+            if (k == CH_DEL) {
+                if (con_line_len) {
+                    con_line_len--;
+                    putchar('\b');
+                    putchar(' ');
+                    putchar('\b');
+                }
+                continue;
+            }
+            if ((unsigned char)k >= ' ' && (unsigned char)k < 0x7Fu &&
+                con_line_len < sizeof con_line - 1u) {
+                con_line[con_line_len++] = k;
+                putchar(k);
+            }
+        }
+    }
+    return (unsigned char)con_line[con_line_pos++];
+}
+
 /* Half-waves of 61 + 24 * 72 T-states, about 980 Hz, for five frames. */
 void beep(void) { zx_beep((uint8_t)(zx_frames + 5u), 72); }
