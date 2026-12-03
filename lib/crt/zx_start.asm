@@ -13,9 +13,12 @@
 ;
 ; The end of main, and exit, return to BASIC, as a routine called by USR does: the value main
 ; returned in BC, which is what USR gives (PRINT USR 32768 prints it), on BASIC's own stack, kept
-; here before the program's took its place. IY and the alternate registers, which BASIC wants as
-; it left them, 8080 code does not touch; the interrupt goes back to the ROM's (IM 1, I = 3Fh) in
-; case the program changed it, and on the 128 the page and the ROM BASIC had (BANKM) come back.
+; here before the program's took its place. H'L', which the ROM's calculator wants back as it was,
+; is kept and put back too -- 8080 code never touches it, an assembly insert might; IY, which the
+; ROM's interrupt needs, C code does not touch either. The interrupt mode is left as the program
+; leaves it: an IM 2 routine that ends in the ROM's may go on running under BASIC, a clock on the
+; screen say (ParadigmShifter, Spectrum Computing). On the 128 the page and the ROM BASIC had
+; (BANKM) come back. EXX is the Z80's, written as a byte, as the code is the 8080's.
 ;
 ; Assembled before the compiler's output and before the runtime, so that this is what the image
 ; starts with.
@@ -68,7 +71,10 @@ __x80_entry:
 __x80_boot:
     LD   HL,0
     ADD  HL,SP
-    LD   (__x80_basic_sp),HL ; BASIC's stack, for the return
+    LD   (__x80_basic_sp),HL ; BASIC's stack, into the LD SP,nn of the return
+    DB   0D9H               ; EXX
+    LD   (__x80_basic_hl2),HL ; BASIC's H'L'
+    DB   0D9H               ; EXX
     IFDEF X80_ZX128
     LD   A,(BANKM)
     LD   (__x80_basic_bank),A ; and the page and the ROM it had
@@ -122,17 +128,17 @@ __x80_exit:                 ; the status in HL: main's value, or exit's
     LD   BC,7FFDH
     DB   0EDH,79H           ; OUT (C),A: BASIC's page and ROM again
     ENDIF
-    DB   0EDH,56H           ; IM 1: the ROM's interrupt
-    LD   A,3FH
-    DB   0EDH,47H           ; LD I,A: as BASIC keeps it
     LD   B,H                ; what USR gives BASIC
     LD   C,L
-    LD   HL,(__x80_basic_sp)
-    LD   SP,HL
+    DB   0D9H               ; EXX: BC, the status, kept in BC' meanwhile
+    LD   HL,(__x80_basic_hl2)
+    DB   0D9H               ; EXX
     EI
+__x80_basic_sp EQU $+1      ; in the image: the zeros are cleared after it is written
+    LD   SP,0               ; BASIC's stack
     RET
-__x80_basic_sp:
-    DW   0                  ; in the image: the zeros are cleared after it is written
+__x80_basic_hl2:
+    DW   0
     IFDEF X80_ZX128
 __x80_basic_bank:
     DB   0
