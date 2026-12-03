@@ -209,6 +209,29 @@ __x80_clear:
     DEC  BC
     JP   __x80_clear
 __x80_cleared:
+    IFDEF X80_RST_CALLS
+    ; -mrst-calls (docs/01-abi.md): a jump at each of 08H, 10H .. 30H to the routine the program
+    ; calls with that RST, from __x80_rst_table. RAM at 0 by now. 10H is the frame's level 4 once kv_frames_start sets it: the
+    ; driver gives that vector no routine, but under CP/M, whose table is at F7E0h.
+    LD   HL,__x80_rst_table
+    LD   DE,0008H
+__x80_rst_put:
+    LD   A,0C3H             ; JP
+    LD   (DE),A
+    INC  E
+    LD   A,(HL)
+    LD   (DE),A
+    INC  HL
+    INC  E
+    LD   A,(HL)
+    LD   (DE),A
+    INC  HL
+    LD   A,E
+    ADD  A,6                ; the next vector
+    LD   E,A
+    CP   38H
+    JP   C,__x80_rst_put
+    ENDIF
     IFDEF X80_KORVET_COM
     IF EXIST __x80_main_args
     CALL __x80_cpm_args     ; HL = argc, DE = argv: CP/M's command line's words (runtime.asm)
@@ -434,3 +457,8 @@ _kv_gfx_off:
     RET  Z
     EI
     RET
+
+    IFDEF X80_RST_CALLS
+__x80_rst_table:            ; -mrst-calls: what the jumps at 08H..30H go to (the program defines them)
+    DW   __x80_rst08,__x80_rst10,__x80_rst18,__x80_rst20,__x80_rst28,__x80_rst30
+    ENDIF

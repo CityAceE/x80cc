@@ -67,6 +67,29 @@ __x80_clear:
     DEC  BC
     JP   __x80_clear
 __x80_cleared:
+    IFDEF X80_RST_CALLS
+    ; -mrst-calls (docs/01-abi.md): a jump at each of 08H, 10H .. 30H to the routine the program
+    ; calls with that RST, from __x80_rst_table. 10H too, the timer's level 4, which the jumps below take back: the driver gives that
+    ; vector no routine.
+    LD   HL,__x80_rst_table
+    LD   DE,0008H
+__x80_rst_put:
+    LD   A,0C3H             ; JP
+    LD   (DE),A
+    INC  E
+    LD   A,(HL)
+    LD   (DE),A
+    INC  HL
+    INC  E
+    LD   A,(HL)
+    LD   (DE),A
+    INC  HL
+    LD   A,E
+    ADD  A,6                ; the next vector
+    LD   E,A
+    CP   38H
+    JP   C,__x80_rst_put
+    ENDIF
     ; The interrupts: a jump at 0000h + 4 * level for the keyboard's and the timer's; the
     ; controller for the 8080 (16h: interval 4, alone, no fourth word; the table at 0000h), all
     ; levels masked but 1 and 4; the timer's counter 0 a rate of 1 500 000 / 30 000, 50 a second.
@@ -133,4 +156,9 @@ ok_beep_2:
     LD   A,6
     OUT  (0E3H),A           ; quiet
     RET
+    ENDIF
+
+    IFDEF X80_RST_CALLS
+__x80_rst_table:            ; -mrst-calls: what the jumps at 08H..30H go to (the program defines them)
+    DW   __x80_rst08,__x80_rst10,__x80_rst18,__x80_rst20,__x80_rst28,__x80_rst30
     ENDIF

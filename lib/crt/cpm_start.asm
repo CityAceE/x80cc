@@ -37,6 +37,28 @@ __x80_clear:
     DEC  BC
     JP   __x80_clear
 __x80_cleared:
+    IFDEF X80_RST_CALLS
+    ; -mrst-calls (docs/01-abi.md): a jump at each of 08H, 10H .. 30H to the routine the program
+    ; calls with that RST, from __x80_rst_table. CP/M leaves 08H..37H to the program.
+    LD   HL,__x80_rst_table
+    LD   DE,0008H
+__x80_rst_put:
+    LD   A,0C3H             ; JP
+    LD   (DE),A
+    INC  E
+    LD   A,(HL)
+    LD   (DE),A
+    INC  HL
+    INC  E
+    LD   A,(HL)
+    LD   (DE),A
+    INC  HL
+    LD   A,E
+    ADD  A,6                ; the next vector
+    LD   E,A
+    CP   38H
+    JP   C,__x80_rst_put
+    ENDIF
     IF EXIST __x80_main_args
     CALL __x80_cpm_args     ; HL = argc, DE = argv: the command line's words (runtime.asm)
     ELSE
@@ -79,3 +101,8 @@ _getchar:
     RET  NZ
     LD   HL,-1
     RET
+
+    IFDEF X80_RST_CALLS
+__x80_rst_table:            ; -mrst-calls: what the jumps at 08H..30H go to (the program defines them)
+    DW   __x80_rst08,__x80_rst10,__x80_rst18,__x80_rst20,__x80_rst28,__x80_rst30
+    ENDIF
