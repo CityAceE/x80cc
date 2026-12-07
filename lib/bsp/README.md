@@ -2,7 +2,7 @@
 
 The code that connects x80cc programs to each machine: the screen, the
 keyboard, the sound, the timer. It is ordinary C, the same files as in
-`lib/bsp/` of the x80cc archive. These here are from release 0.11.0 and are
+`lib/bsp/` of the x80cc archive. These here are from release 0.12.0 and are
 updated with each release.
 
 You do not need to add these files to your build yourself. When you build with
@@ -23,6 +23,7 @@ add your own interrupt handler, or fix something.
 | `rk86.h`, `rk86.c` | Radio-86RK, Mikrosha, Krista, Apogey BK-01, Partner 01.01 | `rk86`, `rk86-16k`, `mikrosha`, `krista`, `apogey`, `partner` |
 | `msx.h`, `msx.c` | MSX, MSX2 | `msx` |
 | `sms.h`, `sms.c` | Sega Master System | `sms` |
+| `banked.h`, `banked.c` | x80run's machine with memory pages: `banked_page`, `banked_now` | `banked` |
 | `conio.h` | all of the above | |
 | `font8x8.c` | the 8x8 font for the machines that draw text themselves | |
 

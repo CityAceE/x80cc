@@ -9,7 +9,9 @@
 ;             lib/crt/runtime.asm
 ;   x80run --org=0x100 t.bin
 
+    IFNDEF X80_BANKED          ; banked_start.asm has its device, with the pages
     device NOSLOT64K
+    ENDIF
     org 0x0100
 
     DEFINE X80_EXIT_DEFINED     ; so that the runtime leaves __x80_exit to this file
@@ -17,16 +19,42 @@
     IFDEF X80_BSS_TOP
 __x80_bss_top EQU X80_BSS_TOP
     ELSE
+    IFDEF X80_BANKED
+__x80_bss_top EQU 0xC000    ; below the window of the pages
+    ELSE
 __x80_bss_top EQU 0xFFFE    ; the objects that start as zeros: at the top of memory, short of
-    ENDIF
                             ; it, so that a pointer just past the last of them is not 0
+    ENDIF
+    ENDIF
 __x80_bss_off = 0
 __x80_xlat_head = 0         ; the chain of the program's function -> interrupt copy tables
 
+__x80_entry:
 __x80_test_start:
     LD   HL,(__x80_bss_top-__x80_bss_size) & 0FFFFH
     LD   SP,HL          ; the stack below them
     LD   BC,__x80_bss_size
+    IFDEF X80_Z80
+    IFNDEF X80_OPT_SIZE
+    DEFINE X80_Z80_BLOCK        ; -mcpu=z80, not -Os: LDIR for the clearing and the copy, 4 bytes longer
+    ENDIF
+    ENDIF
+    IFDEF X80_Z80_BLOCK
+; -mcpu=z80: the first byte, the rest by LDIR from it, 21 T-states a byte for 50
+__x80_clear:
+    LD   A,B
+    OR   C
+    JR   Z,__x80_cleared
+    LD   (HL),0
+    DEC  BC
+    LD   A,B
+    OR   C
+    JR   Z,__x80_cleared
+    LD   D,H
+    LD   E,L
+    INC  DE
+    LDIR
+    ELSE
 __x80_clear:
     LD   A,B
     OR   C
@@ -35,6 +63,7 @@ __x80_clear:
     INC  HL
     DEC  BC
     JP   __x80_clear
+    ENDIF
 __x80_cleared:
     LD   HL,0               ; argc: no arguments
     LD   DE,__x80_argv      ; argv: argv[argc], argv[0] here, is the null pointer C requires

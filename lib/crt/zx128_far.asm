@@ -72,6 +72,22 @@ __x80_enter:
     RET
     ENDIF
 
+; Page A at C000h, kept in BANKM as zx_bank keeps it: a jump from one piece of a function cut into
+; pages to another goes through this (backend/pagesplit.c). A and the flags changed.
+    IFUSED __x80_switch
+__x80_switch:
+    PUSH BC
+    LD   B,A
+    LD   A,(BANKM)
+    AND  0F8H
+    OR   B
+    LD   (BANKM),A
+    LD   BC,7FFDH
+    DB   0EDH,79H           ; OUT (C),A
+    POP  BC
+    RET
+    ENDIF
+
 ; The stack: the page that was at C000h, the caller's return address.
     IFUSED __x80_leave
 __x80_leave:

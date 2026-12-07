@@ -8,6 +8,13 @@
 ;   0038h         the frame interrupt: the video chip's, at the end of each picture -- sms_isr
 ;                 (lib/bsp/sms.c), which counts sms_frames and calls the program's sms_on_frame
 ;   0066h         the Pause button, an NMI: sms_paused set, for the program to see
+;   the pages     a program bigger than the 32 K has more of the cartridge's ROM in pages of
+;                 16 K at 8000h, through Sega's mapper -- the page's number written to FFFFh --
+;                 2 to 255, page p at p * 16 K in the file (link.c, write_sms). The compiler
+;                 places its functions and their constant data there when it does not fit
+;                 (driver/pages.c), or [[x80::bank(n)]] does; calls into them go through
+;                 lib/crt/sms_far.asm. The driver says X80_PAGES when the program has pages;
+;                 the mapper is then set as the console starts it, page 2 at 8000h.
 ;   the memory    the RAM is C000h-DFFFh. The variables are below DFF0h -- those with initial
 ;                 values too, which are copied here from the ROM (X80_ROM_DATA, as --target=bin
 ;                 --ram has them: lib/crt/bin_start.asm) -- the stack below them, the heap from
@@ -24,7 +31,13 @@
 ;
 ;   x80cc --target=sms -o prog.sms prog.c
 
-    device NOSLOT64K
+    ; The assembler's device memory keeps the pages apart: ZXSPECTRUM8192's pages 256 to 259 the
+    ; cartridge's first 32 K and the RAM, slots 0, 1 and 3, and the cartridge's pages in slot 2.
+    device ZXSPECTRUM8192
+    MMU 0 3,256
+__x80_window EQU 8000H      ; where the pages are, for the compiler's code (codegen.c, open_page)
+__x80_window_slot EQU 2
+    DEFINE X80_FAR_SMS          ; how the runtime's __x80_far_* switch the page (runtime.asm)
     org 0x0000
 
     DEFINE X80_EXIT_DEFINED     ; so that the runtime leaves __x80_exit to this file
@@ -46,6 +59,7 @@ VDP_DATA EQU 0BEH
 VDP_CTL EQU 0BFH
 PSG EQU 7FH
 
+__x80_entry:
 __x80_sms_entry:
     DI
     DB   0EDH, 56H          ; IM 1
@@ -62,6 +76,18 @@ __x80_sms_entry:
 __x80_sms_start:
     LD   HL,(__x80_bss_top-__x80_bss_size) & 0FFFFH
     LD   SP,HL              ; the stack below the variables
+    IFDEF X80_PAGES
+    ; Sega's mapper as the console starts it: pages 0, 1 and 2 at 0000h, 4000h and 8000h, the
+    ; cartridge's ROM. Its registers at FFFCh-FFFFh are written into the RAM too, at DFFCh-DFFFh,
+    ; where they are read back.
+    XOR  A
+    LD   (0FFFCH),A
+    LD   (0FFFDH),A
+    INC  A
+    LD   (0FFFEH),A
+    INC  A
+    LD   (0FFFFH),A
+    ENDIF
     ; The video chip: its status read, so that a write to the control port is a first byte; its
     ; registers, the picture off; then all its memory cleared, sixteen K of zeros.
     IN   A,(VDP_CTL)
@@ -115,6 +141,27 @@ __x80_cram:
     ; The variables that start as zeros.
     LD   HL,(__x80_bss_top-__x80_bss_size) & 0FFFFH
     LD   BC,__x80_bss_size
+    IFDEF X80_Z80
+    IFNDEF X80_OPT_SIZE
+    DEFINE X80_Z80_BLOCK        ; -mcpu=z80, not -Os: LDIR for the clearing and the copy, 4 bytes longer
+    ENDIF
+    ENDIF
+    IFDEF X80_Z80_BLOCK
+; -mcpu=z80: the first byte, the rest by LDIR from it, 21 T-states a byte for 50
+__x80_clear:
+    LD   A,B
+    OR   C
+    JR   Z,__x80_cleared
+    LD   (HL),0
+    DEC  BC
+    LD   A,B
+    OR   C
+    JR   Z,__x80_cleared
+    LD   D,H
+    LD   E,L
+    INC  DE
+    LDIR
+    ELSE
 __x80_clear:
     LD   A,B
     OR   C
@@ -123,6 +170,7 @@ __x80_clear:
     INC  HL
     DEC  BC
     JP   __x80_clear
+    ENDIF
 __x80_cleared:
     ; And those with values, from the chain of their links in the image: the link before, the
     ; length, the place in RAM, then the bytes.
@@ -144,6 +192,9 @@ __x80_copy_next:
     INC  HL
     LD   D,(HL)
     INC  HL                 ; the place
+    IFDEF X80_Z80_BLOCK
+    LDIR                    ; -mcpu=z80: the whole loop
+    ELSE
 __x80_copy_byte:
     LD   A,(HL)
     LD   (DE),A
@@ -153,6 +204,7 @@ __x80_copy_byte:
     LD   A,B
     OR   C
     JP   NZ,__x80_copy_byte
+    ENDIF
     POP  HL
     JP   __x80_copy_next
 __x80_copied:

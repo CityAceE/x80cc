@@ -212,10 +212,27 @@ static bool sp_clock_load(unsigned int now) {
     return false;
 }
 
-bool sp_clock_start(void) {
+static unsigned int sp_pit_count1(void) {
+    sp_pit[3] = 0x40; /* counter 1 latched */
+    unsigned char lo = sp_pit[1];
+    return (unsigned int)sp_pit[1] << 8 | lo;
+}
+
+/* Counter 1 in mode 2 falling once a frame, and whether it counts: two readings some fifty clocks
+ * apart differ. RAM where the timer would be -- the MX2's at E000h, outside its own modes -- or
+ * nothing there reads the same: the check of counter 2 in sp_clock_load alone took RAM for a
+ * timer, which then never ticked (speCialist's headless MX2, 2026-12-02). */
+static bool sp_pit_counts(void) {
     sp_pit[3] = 0x74; /* counter 1: both bytes, mode 2 */
     sp_pit[1] = (unsigned char)SP_PIT_FRAME;
     sp_pit[1] = (unsigned char)(SP_PIT_FRAME >> 8);
+    unsigned int first = sp_pit_count1();
+    __builtin_x80_delay(50);
+    return sp_pit_count1() != first;
+}
+
+bool sp_clock_start(void) {
+    if (!sp_pit_counts()) return sp_clock_on = false;
     sp_clock_base = 1; /* the load is a fall, a frame after counter 1 started */
     return sp_clock_on = sp_clock_load(sp_pit_count2());
 }
@@ -232,6 +249,7 @@ unsigned int sp_clock(void) {
 }
 
 void sp_clock_wait(unsigned int frames) {
+    if (!sp_clock_on) return; /* no timer: nothing to wait by */
     unsigned int until = sp_clock() + frames;
     while ((int)(sp_clock() - until) < 0) {
     }
@@ -257,13 +275,23 @@ void sp_quiet(void) {
  * sp_quiet in the two voices' versions below instead of those above (spec_start.asm): a program
  * that does not, not a byte more. */
 static bool sp_two_voices; /* counters 1 and 2 the second voice, as sp_tone2 set them */
+static bool sp_voice1_on;  /* counter 0 playing, by the two voices' sp_tone below */
+static bool sp_no_timer;   /* sp_tone2 found none */
 
 bool sp_tone2(unsigned int divisor) {
     if (sp_clock_on) return false;
     unsigned int half = divisor >> 1;
     if (half < 2) half = 2;
     if (!sp_two_voices) {
+        /* No timer, no voice: false, as sp_clock_start says (sp_pit_counts), once. */
+        if (sp_no_timer || !sp_pit_counts()) {
+            sp_no_timer = true;
+            return false;
+        }
         sp_two_voices = true;
+        /* Counter 0's output low if the first voice is not playing: after power-on, or after the
+         * plain sp_quiet's high, it would silence this voice through the NOR. */
+        if (!sp_voice1_on) sp_pit[3] = 0x30;
         sp_pit[3] = 0x74; /* counter 1: both bytes, mode 2: a pulse every 2 clocks */
         sp_pit[1] = 2;
         sp_pit[1] = 0;
@@ -281,16 +309,20 @@ void sp_quiet2(void) {
 /* sp_tone with the second voice playing: counter 2 left alone. */
 void __x80_sp_tone_two(unsigned int divisor) {
     if (!sp_clock_on && !sp_two_voices) sp_pit[3] = 0x90;
+    sp_voice1_on = true;
     sp_pit[3] = 0x36;
     sp_pit[0] = (unsigned char)divisor;
     sp_pit[0] = (unsigned char)(divisor >> 8);
 }
 
-/* sp_quiet with the second voice playing: the MX2 hears not(OUT0 or OUT2), so counter 0 silent is
- * its output low -- mode 0 with no count -- or the second voice would be silenced with it. */
+/* sp_quiet in a program with the second voice: the MX2 hears not(OUT0 or OUT2), so counter 0
+ * silent is its output low -- mode 0 with no count -- or the second voice would be silenced with
+ * it, the one playing and the one sp_tone2 starts later (the emulator's WAV of a quiet before the
+ * first sp_tone2, 2026-12-02). With the clock, the plain sp_quiet's high, as before. */
 void __x80_sp_quiet_two(void) {
+    sp_voice1_on = false;
     sp_pit[3] = 0x30;
-    if (sp_two_voices && !sp_clock_on) return;
+    if (!sp_clock_on) return;
     sp_pit[0] = 1;
     sp_pit[0] = 0;
 }

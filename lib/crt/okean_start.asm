@@ -58,6 +58,27 @@ __x80_cls:
     LD   HL,(__x80_bss_top-__x80_bss_size) & 0FFFFH
     LD   SP,HL
     LD   BC,__x80_bss_size
+    IFDEF X80_Z80
+    IFNDEF X80_OPT_SIZE
+    DEFINE X80_Z80_BLOCK        ; -mcpu=z80, not -Os: LDIR for the clearing and the copy, 4 bytes longer
+    ENDIF
+    ENDIF
+    IFDEF X80_Z80_BLOCK
+; -mcpu=z80: the first byte, the rest by LDIR from it, 21 T-states a byte for 50
+__x80_clear:
+    LD   A,B
+    OR   C
+    JR   Z,__x80_cleared
+    LD   (HL),0
+    DEC  BC
+    LD   A,B
+    OR   C
+    JR   Z,__x80_cleared
+    LD   D,H
+    LD   E,L
+    INC  DE
+    LDIR
+    ELSE
 __x80_clear:
     LD   A,B
     OR   C
@@ -66,9 +87,10 @@ __x80_clear:
     INC  HL
     DEC  BC
     JP   __x80_clear
+    ENDIF
 __x80_cleared:
     IFDEF X80_RST_CALLS
-    ; -mrst-calls (docs/01-abi.md): a jump at each of 08H, 10H .. 30H to the routine the program
+    ; -mrst-calls: a jump at each of 08H, 10H .. 30H to the routine the program
     ; calls with that RST, from __x80_rst_table. 10H too, the timer's level 4, which the jumps below take back: the driver gives that
     ; vector no routine.
     LD   HL,__x80_rst_table

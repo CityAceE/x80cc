@@ -5,7 +5,8 @@ Optimizing C23 compiler for the Intel 8080 / KR580VM80A.
 **Website, downloads and documentation: https://x80cc.zx-pk.com**
 
 x80cc is distributed as binary releases, one archive for Windows x64 and Linux
-x86-64. This repository is
+x86-64, and separate ones for macOS (without any warranty: not tested on a Mac)
+and Windows XP. This repository is
 the place for bug reports, questions and feedback, and it holds the sources of
 the example programs built with x80cc: [examples/](examples/) - Tetris, the
 games Almazy, Zoo and Sokoban, a JPEG viewer, each with a README. It also
@@ -17,12 +18,18 @@ after `main`, in [lib/crt/](lib/crt/). Improvements to them are welcome.
 
 - A C23 compiler with its own toolchain: from `.c` straight to a ready image
   for the machine.
-- It emits only i8080 instructions, so the code also runs on any Z80 machine
-  (`--target=bin` gives a raw image at the address set by `--org`).
+- By default it emits only i8080 instructions, so the code also runs on any
+  Z80 machine (`--target=bin` gives a raw image at the address set by
+  `--org`); with `-mcpu=z80` it also uses Z80 instructions where they are
+  shorter or faster.
 - Machines with startup code, screen and keyboard libraries and native file
   formats: Specialist, Vector-06C, PK-01 Lviv, ZX Spectrum 48/128,
   PK8000, Korvet, Ocean-240, Radio-86RK, Mikrosha, Krista, Apogee, Partner,
-  CP/M 2.2.
+  MSX, Sega Master System, CP/M 2.2.
+- Programs over 64 KB: the compiler places code and data in memory pages by
+  itself on the ZX Spectrum 128, the MSX and Master System cartridges and the
+  test machine with pages of its emulator x80run; `__far` pointers reach data
+  in any page.
 - Planned: a native Z80 code generator, then the Game Boy CPU (SM83).
 
 ## Reporting a bug
@@ -57,7 +64,8 @@ x80cc - оптимизирующий компилятор C23 для Intel 8080 
 Скачать и почитать документацию: https://x80cc.zx-pk.com
 
 Компилятор распространяется в виде готовых сборок, одним архивом для Windows x64
-и Linux x86-64. Здесь
+и Linux x86-64, отдельными - для macOS (без гарантии: на Маке не проверялась) и
+Windows XP. Здесь
 принимаются сообщения об ошибках, вопросы и пожелания (писать можно по-русски)
 и лежат исходники программ-примеров, собранных x80cc: [examples/](examples/) -
 тетрис, игры "Алмазы", "Зоопарк" и Sokoban, просмотрщик JPEG. Здесь же код

@@ -84,7 +84,11 @@ void sp_wait_until(unsigned int until);
 void sp_wait(unsigned int frames);
 
 /* The timer, a КР580ВИ53 at E000h as on the SP580 -- at FFECh on the MX2, in its own modes
- * (sp_mx2_enter) -- its counters clocked at 2 MHz, counter 2 by counter 1's output.
+ * (sp_mx2_enter) -- its counters clocked at 2 MHz, counter 2 by counter 1's output. On the MX2
+ * call sp_mx2_enter first: its timer is at F7ECh in mode 3, the plain Specialist's, which it
+ * starts in (mirrored through F000h-F7FFh), and at FFECh alone in its own modes, and E000h is
+ * RAM there; these use E000h until
+ * sp_mx2_enter, and without it the voices and the clock are silent.
  * sp_clock_start makes the two a clock: counter 1 falls fifty times a second and counter 2 counts
  * the falls, so that sp_clock is the time in fiftieths of a second since, kept by the timer
  * itself -- read it when it suits. It says whether there is a timer: without one, false, and
@@ -100,7 +104,8 @@ void sp_clock_wait(unsigned int frames);
  * counter 2: so either two voices and no clock, or one voice and the clock, the program's choice.
  *   two voices    sp_tone and sp_tone2 (2 000 000 / divisor Hz from counter 2, counter 1 halving
  *                 the clock for it; to an even divisor), sp_quiet and sp_quiet2. sp_tone2 is
- *                 false and does nothing once sp_clock_start has made counters 1 and 2 a clock.
+ *                 false and does nothing once sp_clock_start has made counters 1 and 2 a clock,
+ *                 and where there is no timer.
  *   one voice     sp_clock_start, then sp_tone and sp_quiet; sp_clock_start stops a second
  *   and a clock   voice that was playing.
  * The two voices are mixed by gates, not added: a louder one masks the other, and a note

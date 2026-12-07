@@ -62,6 +62,29 @@ __x80_bin_start:
     LD   HL,(__x80_bss_top-__x80_bss_size) & 0FFFFH
     LD   SP,HL              ; the stack below them
     LD   BC,__x80_bss_size
+    IFDEF X80_Z80
+    IFNDEF X80_OPT_SIZE
+    DEFINE X80_Z80_BLOCK        ; -mcpu=z80, not -Os: LDIR for the clearing and the copy, 4 bytes longer
+    ENDIF
+    ENDIF
+    IFDEF X80_Z80_BLOCK
+; -mcpu=z80: the first byte, the rest by LDIR from it, 21 T-states a byte for 50
+__x80_clear:
+    LD   A,B
+    OR   C
+    JR   Z,__x80_cleared
+    LD   (HL),0
+    DEC  BC
+    LD   A,B
+    OR   C
+    JR   Z,__x80_cleared
+    PUSH DE                 ; the caller's stack pointer, kept
+    LD   D,H
+    LD   E,L
+    INC  DE
+    LDIR
+    POP  DE
+    ELSE
 __x80_clear:
     LD   A,B
     OR   C
@@ -70,6 +93,7 @@ __x80_clear:
     INC  HL
     DEC  BC
     JP   __x80_clear
+    ENDIF
 __x80_cleared:
     IFDEF X80_ROM_DATA
     PUSH DE
@@ -91,6 +115,9 @@ __x80_copy_next:
     INC  HL
     LD   D,(HL)
     INC  HL                 ; the place in RAM; the bytes follow
+    IFDEF X80_Z80_BLOCK
+    LDIR                    ; -mcpu=z80: the whole loop
+    ELSE
 __x80_copy_byte:
     LD   A,(HL)
     LD   (DE),A
@@ -100,6 +127,7 @@ __x80_copy_byte:
     LD   A,B
     OR   C
     JP   NZ,__x80_copy_byte
+    ENDIF
     POP  HL
     JP   __x80_copy_next
 __x80_copied:

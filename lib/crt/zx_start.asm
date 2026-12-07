@@ -24,7 +24,15 @@
 ; starts with.
 
     IFDEF X80_ZX128
-    device ZXSPECTRUM128
+    ; The assembler's device memory keeps the pages apart, as on the machine with pages
+    ; (banked_start.asm): ZXSPECTRUM8192's pages 0 to 7 the 128's, in slot 3 at C000h, and 256 to
+    ; 258 the common memory below, slots 0 to 2 -- so that the map of what is where (link.c,
+    ; write_map) tells a page's names from the rest.
+    device ZXSPECTRUM8192
+    MMU 0 2,256
+__x80_window EQU 0C000H     ; where the pages are, for the compiler's code (codegen.c, open_page)
+__x80_window_slot EQU 3
+    DEFINE X80_FAR_ZX128        ; how the runtime's __x80_far_* switch the page (runtime.asm)
     ELSE
     device NOSLOT64K
     ENDIF

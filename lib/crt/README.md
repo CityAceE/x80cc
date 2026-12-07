@@ -5,8 +5,8 @@ loaded, the stack, clearing the variables that start as zeros, copying the
 initial values to RAM for a cartridge, the frame interrupt where the machine
 has one, and where the program goes when it ends - the monitor, BASIC, CP/M.
 It is assembly for sjasmplus, the same files as in `lib/crt/` of the x80cc
-archive. These here are from release 0.11.0 and are updated with each
-release; `zx_start.asm` is already the next one's (see below).
+archive. These here are from release 0.12.0 and are updated with each
+release.
 
 You do not need to add these files to your build yourself. When you build with
 `--target=NAME`, x80cc assembles the machine's file first, then your program.
@@ -25,20 +25,20 @@ uses the edited version: another address, another stack, another way back.
 | `cpm_start.asm` | CP/M 2.2 | `cpm` |
 | `zx_start.asm` | ZX Spectrum 48 | `zx` |
 | `zx128_start.asm`, `zx128_far.asm` | ZX Spectrum 128, Pentagon: the 48's start with the memory pages, and the calls of functions in a page | `zx128` |
-| `msx_start.asm` | MSX, MSX2 (a cartridge) | `msx` |
-| `sms_start.asm` | Sega Master System (a cartridge) | `sms` |
+| `msx_start.asm`, `msx_far.asm` | MSX, MSX2 (a cartridge; over 32 KB with the ASCII16 mapper) | `msx` |
+| `sms_start.asm`, `sms_far.asm` | Sega Master System (a cartridge; over 32 KB with the Sega mapper) | `sms` |
 | `test_start.asm`, `testio.asm` | x80run, the emulator in the archive | `test` |
+| `banked_start.asm`, `banked_far.asm` | x80run's machine with memory pages (256 of 16 KB, port 10h) | `banked` |
 | `bin_start.asm` | no machine: a bare image | `bin` |
 
 Each file begins with a description of the machine as the program finds it
 and of what the file does.
 
-**`zx_start.asm`, a replacement for 0.11.0's.** In 0.11.0 a program for the ZX
-Spectrum stops with HALT when `main` ends. This version returns to BASIC, as a
-routine called by `USR` does: the value `main` returns (or `exit`'s) is what
-`USR` gives, so `PRINT USR 32768` prints it; BASIC's stack, IM 1 and on the 128
-its memory page come back. Put it into `lib/crt/` of x80cc 0.11.0 in place of
-the old one; nothing else is needed. It is the default from the next release.
+The `*_far.asm` files are the calls of functions in a memory page: they switch
+the page in, call the function and switch the previous page back.
+
+With `-mcpu=z80` the files use the Z80's LDIR to clear the variables and copy
+their initial values (`X80_Z80` in the files).
 
 The compiler's own runtime (`runtime.asm`, `runtime32.asm`: multiplication,
 division, shifts, copying) is not here: it belongs to the compiler, not to a

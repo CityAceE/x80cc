@@ -42,6 +42,27 @@ __x80_boot:
     LD   HL,(__x80_bss_top-__x80_bss_size) & 0FFFFH
     LD   SP,HL              ; the stack below the zeroed objects
     LD   BC,__x80_bss_size
+    IFDEF X80_Z80
+    IFNDEF X80_OPT_SIZE
+    DEFINE X80_Z80_BLOCK        ; -mcpu=z80, not -Os: LDIR for the clearing and the copy, 4 bytes longer
+    ENDIF
+    ENDIF
+    IFDEF X80_Z80_BLOCK
+; -mcpu=z80: the first byte, the rest by LDIR from it, 21 T-states a byte for 50
+__x80_clear:
+    LD   A,B
+    OR   C
+    JR   Z,__x80_cleared
+    LD   (HL),0
+    DEC  BC
+    LD   A,B
+    OR   C
+    JR   Z,__x80_cleared
+    LD   D,H
+    LD   E,L
+    INC  DE
+    LDIR
+    ELSE
 __x80_clear:
     LD   A,B
     OR   C
@@ -50,10 +71,14 @@ __x80_clear:
     INC  HL
     DEC  BC
     JP   __x80_clear
+    ENDIF
 __x80_cleared:
     LD   HL,__lviv_high     ; the screen's routines to 8000h
     LD   DE,HIGH_AT
     LD   BC,__lviv_high_end-__lviv_high
+    IFDEF X80_Z80_BLOCK
+    LDIR                    ; -mcpu=z80: the whole loop
+    ELSE
 __x80_copy:
     LD   A,(HL)
     LD   (DE),A
@@ -63,6 +88,7 @@ __x80_copy:
     LD   A,B
     OR   C
     JP   NZ,__x80_copy
+    ENDIF
     LD   HL,0               ; argc: no arguments
     LD   DE,__x80_argv      ; argv: argv[argc], argv[0] here, is the null pointer C requires
     CALL _main
