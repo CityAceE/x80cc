@@ -244,27 +244,12 @@ bool vc_kd_present(void) {
     return there;
 }
 
-#ifdef __z80__
-/* A Z80 has no status word, and the quasi-disk no other way to tell the stack's accesses: Emu80's
- * Вектор with a Z80 does not move the stack there. The copies go through the window instead --
- * the page's A000h-DFFFh only, the machine's memory on the other side outside it -- by LDIR. */
-static void kd_copy(void *to, const void *from, uint16_t n, uint8_t page) {
-    uint8_t was = vc_kd_port;
-    vc_kd_window(page);
-    __builtin_memcpy(to, from, n);
-    vc_kd_port = was;
-    kd_out();
-}
-
-void vc_kd_read(void *to, uint8_t page, uint16_t from, uint16_t n) {
-    kd_copy(to, (const void *)from, n, page);
-}
-
-void vc_kd_write(uint8_t page, uint16_t to, const void *from, uint16_t n) {
-    kd_copy((void *)to, from, n, page);
-}
-#else
-/* What both copies set: the port's byte for the stack's page, the count in words and the odd
+/* The copies through the stack, on the 8080 and the Z80 alike: the quasi-disk tells the stack's
+ * accesses by the 8080's status word, and the Вектор's Z80 boards make that signal for the Z80's
+ * PUSH and POP themselves (ivagor, zx-pk.ru; Emu and VV emulate it). Emu80's Вектор with a Z80 does
+ * not: there the copies reach the machine's memory instead.
+ *
+ * What both copies set: the port's byte for the stack's page, the count in words and the odd
  * byte. The interrupt goes off here, before the stack goes over: on again by kd_done. */
 static void kd_begin(uint8_t page, uint16_t n) {
     __asm__ volatile("DI");
@@ -387,7 +372,6 @@ void vc_kd_write(uint8_t page, uint16_t to, const void *from, uint16_t n) {
                      : "a", "bc", "de", "hl", "cc", "memory");
     kd_done();
 }
-#endif
 
 void vc_init(const uint8_t *palette) {
     vc_up = true;

@@ -121,9 +121,8 @@ void vc_silence(void);
  *                 the page, which is harmless, and a write keeps the byte before it as it was.
  *
  * With the window on, the copies go to the window's page at A000h-DFFFh of the machine's memory
- * too. With -mcpu=z80 the copies go through the window, by LDIR: a Z80 has no status word for the
- * quasi-disk to tell the stack's accesses by, and Emu80's Вектор with a Z80 does not move the stack
- * there -- the page's A000h-DFFFh only, the machine's memory on the other side outside it. Port 10h cannot be read: the BSP keeps what it wrote, and expects it 0, the loader's, at the
+ * too. With -mcpu=z80 the same: the Вектор's Z80 boards tell the quasi-disk of the stack's accesses
+ * themselves (Emu and VV emulate that, Emu80's Вектор with a Z80 does not). Port 10h cannot be read: the BSP keeps what it wrote, and expects it 0, the loader's, at the
  * start. vc_kd_present tells whether there is a quasi-disk at all: it writes a byte of the screen
  * in the window and sees where it went, both bytes as they were afterwards. */
 #define VC_KD_PAGES 4
