@@ -200,6 +200,195 @@ void vc_palette_scroll(const uint8_t *palette, uint8_t scroll) {
 
 static bool vc_up; /* vc_init has been: the console need not */
 
+/* The quasi-disk. Port 10h, as MAME and Emu80 have it: bits 0-1 the window's page, bit 5 the
+ * window on (A000h-DFFFh); bits 2-3 the stack's page, bit 4 the stack there -- every access of
+ * the stack, PUSH, POP, CALL, RET and the interrupt's too, to that page's 64 KB. The port cannot be
+ * read: vc_kd_port is what was written. The copies' own words, read by their assembly by name. */
+uint8_t vc_kd_port;
+uint8_t vc_kd_stack; /* the port's byte while a copy runs: the window's bits and the stack's */
+uint16_t vc_kd_sp;   /* the machine's stack pointer meanwhile */
+uint16_t vc_kd_mem, vc_kd_at, vc_kd_pairs;
+uint8_t vc_kd_odd;
+
+static void kd_out(void) {
+    __asm__ volatile("\tLD A,(_vc_kd_port)\n"
+                     "\tOUT (10H),A"
+                     :
+                     :
+                     : "a", "memory");
+}
+
+void vc_kd_window(uint8_t page) {
+    vc_kd_port = page < VC_KD_PAGES ? (uint8_t)(0x20u | page) : 0;
+    kd_out();
+}
+
+bool vc_kd_present(void) {
+    /* A byte of the screen at the window's top, plane C000h's column 31: with the window on, a
+     * quasi-disk takes the write and the machine's byte stays; without one, the byte changes. */
+    volatile uint8_t *p = (volatile uint8_t *)0xDFFFu;
+    uint8_t was = vc_kd_port, mine = *p;
+    vc_kd_window(0);
+    uint8_t its = *p;
+    *p = (uint8_t)~mine;
+    vc_kd_window(VC_KD_OFF);
+    bool there = *p == mine;
+    if (there) {
+        vc_kd_window(0);
+        *p = its;
+    } else {
+        *p = mine;
+    }
+    vc_kd_port = was;
+    vc_kd_window(was & 0x20u ? (uint8_t)(was & 3u) : VC_KD_OFF);
+    return there;
+}
+
+#ifdef __z80__
+/* A Z80 has no status word, and the quasi-disk no other way to tell the stack's accesses: Emu80's
+ * Вектор with a Z80 does not move the stack there. The copies go through the window instead --
+ * the page's A000h-DFFFh only, the machine's memory on the other side outside it -- by LDIR. */
+static void kd_copy(void *to, const void *from, uint16_t n, uint8_t page) {
+    uint8_t was = vc_kd_port;
+    vc_kd_window(page);
+    __builtin_memcpy(to, from, n);
+    vc_kd_port = was;
+    kd_out();
+}
+
+void vc_kd_read(void *to, uint8_t page, uint16_t from, uint16_t n) {
+    kd_copy(to, (const void *)from, n, page);
+}
+
+void vc_kd_write(uint8_t page, uint16_t to, const void *from, uint16_t n) {
+    kd_copy((void *)to, from, n, page);
+}
+#else
+/* What both copies set: the port's byte for the stack's page, the count in words and the odd
+ * byte. The interrupt goes off here, before the stack goes over: on again by kd_done. */
+static void kd_begin(uint8_t page, uint16_t n) {
+    __asm__ volatile("DI");
+    vc_kd_stack = (uint8_t)((vc_kd_port & 0x23u) | 0x10u | (uint8_t)((page & 3u) << 2));
+    vc_kd_pairs = n >> 1;
+    vc_kd_odd = (uint8_t)(n & 1u);
+}
+
+static void kd_done(void) {
+    if (vc_up) __asm__ volatile("EI");
+}
+
+/* The words from the page by POP, ascending, each to the machine's memory: A counts the words of a
+ * round of 256, D the rounds. The stack is the page's from the OUT to the OUT back: nothing in
+ * between may CALL. */
+void vc_kd_read(void *to, uint8_t page, uint16_t from, uint16_t n) {
+    if (!n) return;
+    kd_begin(page, n);
+    vc_kd_mem = (uint16_t)to;
+    vc_kd_at = from;
+    __asm__ volatile("\tLD HL,0\n"
+                     "\tADD HL,SP\n"
+                     "\tLD (_vc_kd_sp),HL\n"
+                     "\tLD HL,(_vc_kd_pairs)\n"
+                     "\tLD D,H\n"
+                     "\tLD A,L\n"
+                     "\tOR A\n"
+                     "\tJP Z,$+4\n"
+                     "\tINC D\n"
+                     "\tLD E,A\n"
+                     "\tLD HL,(_vc_kd_at)\n"
+                     "\tLD SP,HL\n"
+                     "\tLD HL,(_vc_kd_mem)\n"
+                     "\tLD A,(_vc_kd_stack)\n"
+                     "\tOUT (10H),A\n"
+                     "\tLD A,E\n"
+                     "\tINC D\n"
+                     "\tDEC D\n"
+                     "\tJP Z,.kdr_odd\n"
+                     ".kdr_loop:\n"
+                     "\tPOP BC\n"
+                     "\tLD (HL),C\n"
+                     "\tINC HL\n"
+                     "\tLD (HL),B\n"
+                     "\tINC HL\n"
+                     "\tDEC A\n"
+                     "\tJP NZ,.kdr_loop\n"
+                     "\tDEC D\n"
+                     "\tJP NZ,.kdr_loop\n"
+                     ".kdr_odd:\n"
+                     "\tLD A,(_vc_kd_odd)\n"
+                     "\tOR A\n"
+                     "\tJP Z,.kdr_end\n"
+                     "\tPOP BC\n"
+                     "\tLD (HL),C\n"
+                     ".kdr_end:\n"
+                     "\tLD A,(_vc_kd_port)\n"
+                     "\tOUT (10H),A\n"
+                     "\tLD HL,(_vc_kd_sp)\n"
+                     "\tLD SP,HL"
+                     :
+                     :
+                     : "a", "bc", "de", "hl", "cc", "memory");
+    kd_done();
+}
+
+/* The words to the page by PUSH, descending from the end: from the last pair of bytes down to the
+ * second byte; an odd count's first byte last, as the high byte of the word at to - 1, whose low
+ * byte is read first and put back. */
+void vc_kd_write(uint8_t page, uint16_t to, const void *from, uint16_t n) {
+    if (!n) return;
+    kd_begin(page, n);
+    vc_kd_mem = (uint16_t)from + n - 1u;
+    vc_kd_at = to + n;
+    __asm__ volatile("\tLD HL,0\n"
+                     "\tADD HL,SP\n"
+                     "\tLD (_vc_kd_sp),HL\n"
+                     "\tLD HL,(_vc_kd_pairs)\n"
+                     "\tLD D,H\n"
+                     "\tLD A,L\n"
+                     "\tOR A\n"
+                     "\tJP Z,$+4\n"
+                     "\tINC D\n"
+                     "\tLD E,A\n"
+                     "\tLD HL,(_vc_kd_at)\n"
+                     "\tLD SP,HL\n"
+                     "\tLD HL,(_vc_kd_mem)\n"
+                     "\tLD A,(_vc_kd_stack)\n"
+                     "\tOUT (10H),A\n"
+                     "\tLD A,E\n"
+                     "\tINC D\n"
+                     "\tDEC D\n"
+                     "\tJP Z,.kdw_odd\n"
+                     ".kdw_loop:\n"
+                     "\tLD B,(HL)\n"
+                     "\tDEC HL\n"
+                     "\tLD C,(HL)\n"
+                     "\tDEC HL\n"
+                     "\tPUSH BC\n"
+                     "\tDEC A\n"
+                     "\tJP NZ,.kdw_loop\n"
+                     "\tDEC D\n"
+                     "\tJP NZ,.kdw_loop\n"
+                     ".kdw_odd:\n"
+                     "\tLD A,(_vc_kd_odd)\n"
+                     "\tOR A\n"
+                     "\tJP Z,.kdw_end\n"
+                     "\tDEC SP\n"
+                     "\tDEC SP\n"
+                     "\tPOP BC\n"
+                     "\tLD B,(HL)\n"
+                     "\tPUSH BC\n"
+                     ".kdw_end:\n"
+                     "\tLD A,(_vc_kd_port)\n"
+                     "\tOUT (10H),A\n"
+                     "\tLD HL,(_vc_kd_sp)\n"
+                     "\tLD SP,HL"
+                     :
+                     :
+                     : "a", "bc", "de", "hl", "cc", "memory");
+    kd_done();
+}
+#endif
+
 void vc_init(const uint8_t *palette) {
     vc_up = true;
     vc_silence();

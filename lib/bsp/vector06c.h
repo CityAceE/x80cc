@@ -107,4 +107,30 @@ void vc_char(uint8_t cx, uint8_t cy, uint8_t color, char ch);
 void vc_tone(uint16_t divisor);
 void vc_silence(void);
 
+/* The quasi-disk (квазидиск), port 10h: 256 KB more, four pages of 64 KB, 0 to 3, beside the
+ * machine's own 64 KB. Two ways to them:
+ *
+ *   the window    vc_kd_window(page): what the program reads and writes at A000h-DFFFh is the
+ *                 page's A000h-DFFFh, 16 KB of its 64, not the screen there (the screen still
+ *                 shows the planes of the machine's own memory); VC_KD_OFF puts the memory back;
+ *   the copies    vc_kd_read and vc_kd_write: any bytes of a page, any address in it, to and from
+ *                 the machine's memory, through the stack (port 10h's stack mode, POP and PUSH
+ *                 there), about 25 T-states a byte. The interrupt is off while they copy, and on
+ *                 again after it if vc_init has turned it on: a long copy, more than 2 KB or so,
+ *                 lets a frame go by uncounted. An odd count reads one byte beyond the last from
+ *                 the page, which is harmless, and a write keeps the byte before it as it was.
+ *
+ * With the window on, the copies go to the window's page at A000h-DFFFh of the machine's memory
+ * too. With -mcpu=z80 the copies go through the window, by LDIR: a Z80 has no status word for the
+ * quasi-disk to tell the stack's accesses by, and Emu80's Вектор with a Z80 does not move the stack
+ * there -- the page's A000h-DFFFh only, the machine's memory on the other side outside it. Port 10h cannot be read: the BSP keeps what it wrote, and expects it 0, the loader's, at the
+ * start. vc_kd_present tells whether there is a quasi-disk at all: it writes a byte of the screen
+ * in the window and sees where it went, both bytes as they were afterwards. */
+#define VC_KD_PAGES 4
+#define VC_KD_OFF 0xFF
+bool vc_kd_present(void);
+void vc_kd_window(uint8_t page);
+void vc_kd_read(void *to, uint8_t page, uint16_t from, uint16_t n);
+void vc_kd_write(uint8_t page, uint16_t to, const void *from, uint16_t n);
+
 #endif
