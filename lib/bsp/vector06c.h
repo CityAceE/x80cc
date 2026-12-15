@@ -43,6 +43,17 @@ void vc_palette(const uint8_t *palette);
  * second palette before the frame takes the first one's place. */
 void vc_palette_nowait(const uint8_t *palette);
 bool vc_palette_pending(void);
+/* Where the screen starts, port A: the byte of the planes shown in the bottom line, FFh as it is
+ * (ivagor, zx-pk.ru). Written at every frame -- a new value shows from the next one. The BSP's own
+ * drawing, vc_tile, vc_glyph and the console, knows nothing of it and keeps to FFh's places. In a
+ * program that names it the interrupt is a byte and 6 T-states longer; in any other, as before. */
+extern volatile uint8_t vc_scroll;
+/* A palette and a scroll together, in the same frame: as vc_palette and vc_palette_nowait, then
+ * vc_scroll is `scroll` from that frame on (a triple buffer shown by its palette and its place at
+ * once). A second palette before the frame takes the first one's place, scroll and all -- one
+ * from vc_palette_nowait too, which then brings the waiting scroll with it. */
+void vc_palette_scroll(const uint8_t *palette, uint8_t scroll);
+void vc_palette_scroll_nowait(const uint8_t *palette, uint8_t scroll);
 /* The screen 512 dots across from the next frame, or 256. At 512 a dot of the 256 is two: the left
  * one's colour is the number the planes of C000h and E000h make (palette entries 0 to 3), the
  * right one's that of 8000h and A000h (entries 0, 4, 8 and 12) -- four colours for any dot when

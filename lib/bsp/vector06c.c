@@ -24,6 +24,10 @@ volatile uint16_t vc_frames_hi;
 volatile uint8_t vc_port_b; /* what port B holds outside the scan: the border's colour, the width */
 volatile uint8_t vc_keys[9];
 volatile uint8_t vc_mods;
+volatile uint8_t vc_scroll = 0xFF;
+/* The scroll vc_palette_scroll gives, for the frame that writes its palette: the scroll in the low
+ * byte, 1 in the high one while it waits there. Not in the header -- the interrupt's only. */
+volatile uint16_t vc_scroll_pal;
 
 /* The frame interrupt, RST 7, at the vertical retrace. The keyboard is read here because reading
  * it changes the PPI's mode, which clears the ports -- the screen's position and the border's
@@ -126,9 +130,34 @@ uint32_t vc_frames32(void) {
                          "JP P,$-22"
                          : : "H"(pal) : "a", "b", "c", "hl", "cc");
         pending_palette = 0;
+        /* The scroll that came with the palette, if one did, now: port A is written below, in this
+         * frame. Only in a program that has vc_palette_scroll. */
+        __asm__ volatile("\tIFUSED _vc_scroll_pal\n"
+                         "\tLD HL,(_vc_scroll_pal)\n"
+                         "\tLD A,H\n"
+                         "\tOR A\n"
+                         "\tJP Z,$+11\n"
+                         "\tLD A,L\n"
+                         "\tLD (_vc_scroll),A\n"
+                         "\tXOR A\n"
+                         "\tLD (_vc_scroll_pal+1),A\n"
+                         "\tENDIF"
+                         :
+                         :
+                         : "a", "hl", "cc", "memory");
     }
     OUT(P_PPI_B, vc_port_b);
-    OUT(P_PPI_A, 0xFF);
+    /* Where the screen starts: vc_scroll in a program that names it (ivagor, zx-pk.ru), FFh, the
+     * screen's own place, byte for byte as before in any other. */
+    __asm__ volatile("\tIFUSED _vc_scroll\n"
+                     "\tLD A,(_vc_scroll)\n"
+                     "\tELSE\n"
+                     "\tLD A,0FFH\n"
+                     "\tENDIF\n"
+                     "\tOUT (3),A"
+                     :
+                     :
+                     : "a", "cc");
     vc_on_frame();
 }
 
@@ -153,6 +182,19 @@ bool vc_palette_pending(void) { return pending_palette != 0; }
 
 void vc_palette(const uint8_t *palette) {
     pending_palette = palette;
+    while (pending_palette) __asm__ volatile("HALT");
+}
+
+/* No palette waiting while the scroll is put beside it: a frame between the two stores sets
+ * neither, and the frame after them both. */
+void vc_palette_scroll_nowait(const uint8_t *palette, uint8_t scroll) {
+    pending_palette = 0;
+    vc_scroll_pal = (uint16_t)(0x100u | scroll);
+    pending_palette = palette;
+}
+
+void vc_palette_scroll(const uint8_t *palette, uint8_t scroll) {
+    vc_palette_scroll_nowait(palette, scroll);
     while (pending_palette) __asm__ volatile("HALT");
 }
 
