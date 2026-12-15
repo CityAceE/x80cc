@@ -164,8 +164,10 @@ int putchar(int c) {
     } else if (c == '\b') {
         if (con_x) con_x--;
     } else if ((unsigned char)c >= ' ') {
+        /* A full line goes on to the next with the next character, not with a newline after it. */
+        if (con_x >= PK_COLS) con_newline();
         PK_AT(con_x, con_y) = (unsigned char)c;
-        if (++con_x >= PK_COLS) con_newline();
+        con_x++;
     }
     return (unsigned char)c;
 }
@@ -235,21 +237,33 @@ void screensize(unsigned char *x, unsigned char *y) {
     *y = PK_ROWS;
 }
 
-unsigned char kbhit(void) { return pk_inkey() >= 0; }
+/* The key cgetc gave last, while it is still held; -1 once it is let go. kbhit does not count it
+ * again, and cgetc gives the key kbhit saw, without waiting for it to be let go and pressed again. */
+static int con_taken = -1;
+
+/* The key held now that cgetc has not given yet, or -1. */
+static int con_new(void) {
+    int k = pk_inkey();
+    if (k < 0) con_taken = -1;
+    return k == con_taken ? -1 : k;
+}
+
+unsigned char kbhit(void) { return con_new() >= 0; }
 
 int con_inkey(void) { return pk_inkey(); }
 
 /* One press, one key: the one held before let go first, and a key believed only when it still
  * reads so a moment later -- a contact bounces. */
 char cgetc(void) {
-    while (pk_inkey() >= 0) {
-    }
     for (;;) {
-        int k = pk_inkey();
+        int k = con_new();
         if (k < 0) continue;
         for (volatile uint8_t d = 0; d < 200; d++) {
         }
-        if (pk_inkey() == k) return (char)k;
+        if (pk_inkey() == k) {
+            con_taken = k;
+            return (char)k;
+        }
     }
 }
 

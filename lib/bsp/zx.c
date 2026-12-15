@@ -92,8 +92,10 @@ int putchar(int c) {
     } else if (c == '\b') {
         if (con_x) con_x--;
     } else if (c >= ' ') {
+        /* A full line goes on to the next with the next character, not with a newline after it. */
+        if (con_x >= ZX_COLS) con_newline();
         zx_char(con_x, con_y, zx_ink(ZX_WHITE), (char)c);
-        if (++con_x >= ZX_COLS) con_newline();
+        con_x++;
     }
     return (unsigned char)c;
 }
@@ -177,19 +179,32 @@ static int con_scan(void) {
     return -1;
 }
 
-unsigned char kbhit(void) { return con_scan() >= 0; }
+/* The key cgetc gave last, while it is still held; -1 once it is let go. kbhit does not count it
+ * again, and cgetc gives the key kbhit saw, without waiting for it to be let go and pressed again. */
+static int con_taken = -1;
+
+/* The key held now that cgetc has not given yet, or -1. */
+static int con_new(void) {
+    int k = con_scan();
+    if (k < 0) con_taken = -1;
+    return k == con_taken ? -1 : k;
+}
+
+unsigned char kbhit(void) { return con_new() >= 0; }
 
 int con_inkey(void) { return con_scan(); }
 
-/* One press, one key: the one held before let go first, and a key believed only when it still
- * reads so a frame later -- a contact bounces. */
+/* One press, one key: a key believed only when it still reads so a frame later -- a contact
+ * bounces. */
 char cgetc(void) {
-    while (con_scan() >= 0) zx_wait(1);
     for (;;) {
-        int k = con_scan();
+        int k = con_new();
         if (k < 0) continue;
         zx_wait(1);
-        if (con_scan() == k) return (char)k;
+        if (con_scan() == k) {
+            con_taken = k;
+            return (char)k;
+        }
     }
 }
 

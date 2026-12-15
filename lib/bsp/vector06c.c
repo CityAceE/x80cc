@@ -249,8 +249,10 @@ int putchar(int c) {
     } else if (c == '\b') {
         if (con_x) con_x--;
     } else if (c >= ' ') {
+        /* A full line goes on to the next with the next character, not with a newline after it. */
+        if (con_x >= VC_COLS) con_newline();
         vc_char(con_x, con_y, VC_WHITE, (char)c);
-        if (++con_x >= VC_COLS) con_newline();
+        con_x++;
     }
     return (unsigned char)c;
 }
@@ -310,9 +312,20 @@ static int con_scan(void) {
     return -1;
 }
 
+/* The key cgetc gave last, while it is still held; -1 once it is let go. kbhit does not count it
+ * again, and cgetc gives the key kbhit saw, without waiting for it to be let go and pressed again. */
+static int con_taken = -1;
+
+/* The key held now that cgetc has not given yet, or -1. */
+static int con_new(void) {
+    int k = con_scan();
+    if (k < 0) con_taken = -1;
+    return k == con_taken ? -1 : k;
+}
+
 unsigned char kbhit(void) {
     con_start();
-    return con_scan() >= 0;
+    return con_new() >= 0;
 }
 
 /* As of the last frame: the keys are read at the frame's interrupt (vc_keys). */
@@ -324,13 +337,17 @@ int con_inkey(void) {
 /* The keys are read fifty times a second: a key is believed when two frames running say so. */
 char cgetc(void) {
     con_start();
-    while (con_scan() >= 0) vc_wait(1);
     for (;;) {
+        int k = con_new();
+        if (k < 0) {
+            vc_wait(1);
+            continue;
+        }
         vc_wait(1);
-        int k = con_scan();
-        if (k < 0) continue;
-        vc_wait(1);
-        if (con_scan() == k) return (char)k;
+        if (con_scan() == k) {
+            con_taken = k;
+            return (char)k;
+        }
     }
 }
 

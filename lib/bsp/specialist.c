@@ -533,11 +533,33 @@ void clrscr(void) {
 
 void gotoxy(unsigned char x, unsigned char y) { sp_locate(x, y); }
 
-unsigned char kbhit(void) { return sp_scan_key() >= 0; }
+/* The key cgetc gave last, while it is still held; -1 once it is let go. kbhit does not count it
+ * again, and cgetc gives the key kbhit saw, without waiting for it to be let go and pressed again. */
+static int con_taken = -1;
+
+/* The key held now that cgetc has not given yet, or -1. */
+static int con_new(void) {
+    int k = sp_scan_key();
+    if (k < 0) con_taken = -1;
+    return k == con_taken ? -1 : k;
+}
+
+unsigned char kbhit(void) { return con_new() >= 0; }
 
 int con_inkey(void) { return sp_scan_key(); }
 
-char cgetc(void) { return (char)sp_getkey(); }
+char cgetc(void) {
+    for (;;) {
+        int k = con_new();
+        if (k < 0) continue;
+        for (volatile int d = 0; d < 64; d++) {
+        }
+        if (sp_scan_key() == k) {
+            con_taken = k;
+            return (char)k;
+        }
+    }
+}
 
 void screensize(unsigned char *x, unsigned char *y) {
     *x = SP_COLS;

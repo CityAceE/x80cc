@@ -213,8 +213,10 @@ int putchar(int c) {
     } else if (c == '\b') {
         if (con_x) con_x--;
     } else if ((unsigned char)c >= ' ') {
+        /* A full line goes on to the next with the next character, not with a newline after it. */
+        if (con_x >= OK_COLS) con_newline();
         ok_char(con_x, con_y, CON_CODE, (char)c);
-        if (++con_x >= OK_COLS) con_newline();
+        con_x++;
     }
     return (unsigned char)c;
 }
