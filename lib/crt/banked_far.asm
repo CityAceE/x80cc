@@ -16,17 +16,40 @@
 ; arguments on the stack after them. __x80_leave switches the page back. Both keep every register
 ; and the flags: the arguments and the result go through as they are. Only the stack is used, so a
 ; handler of the interrupt may call such a function too.
+;
+; And those of a machine of the program's own, --target=bin with --page-window (X80_FAR_OWN): the page
+; is switched by the program's function banked_select(uint8_t), through __x80_page_set, which keeps
+; every register and the flags for it. With a second window for the objects in pages, --data-window
+; (X80_DATA_WINDOW), banked_page and banked_now are that one's, switched by banked_select_data,
+; and the calls leave it alone.
 
+    IFDEF X80_FAR_OWN
+    MACRO X80_PAGE_OUT
+    CALL __x80_page_set
+    ENDM
+    ELSE
 __x80_page_port EQU 10H
+    MACRO X80_PAGE_OUT
+    OUT  (__x80_page_port),A
+    ENDM
+    ENDIF
 
 ; uint8_t banked_page(uint8_t page) (<banked.h>): page `page` at C000h, and the one that was there
 ; returned.
     IFUSED _banked_page
 _banked_page:
+    IFDEF X80_DATA_WINDOW
+    LD   HL,__x80_data_page
+    ELSE
     LD   HL,__x80_page
+    ENDIF
     LD   E,(HL)             ; what was there
     LD   (HL),A             ; before the port: an interrupt in between sees the new page
-    OUT  (__x80_page_port),A
+    IFDEF X80_DATA_WINDOW
+    CALL __x80_data_page_set
+    ELSE
+    X80_PAGE_OUT
+    ENDIF
     LD   A,E
     RET
     ENDIF
@@ -34,7 +57,11 @@ _banked_page:
 ; uint8_t banked_now(void) (<banked.h>): the page at C000h.
     IFUSED _banked_now
 _banked_now:
+    IFDEF X80_DATA_WINDOW
+    LD   A,(__x80_data_page)
+    ELSE
     LD   A,(__x80_page)
+    ENDIF
     RET
     ENDIF
 
@@ -53,7 +80,7 @@ __x80_enter:
     LD   L,C                ; HL as it came
     LD   A,B
     LD   (__x80_page),A
-    OUT  (__x80_page_port),A
+    X80_PAGE_OUT
     POP  BC
     POP  AF
     RET
@@ -66,7 +93,7 @@ __x80_leave:
     PUSH AF
     LD   A,L
     LD   (__x80_page),A
-    OUT  (__x80_page_port),A
+    X80_PAGE_OUT
     POP  AF
     POP  HL
     RET
@@ -77,12 +104,48 @@ __x80_leave:
     IFUSED __x80_switch
 __x80_switch:
     LD   (__x80_page),A
-    OUT  (__x80_page_port),A
+    X80_PAGE_OUT
     RET
     ENDIF
 
+    IFDEF X80_FAR_OWN
+; Page A into the window, by the program's function; and into the data's.
+    MACRO X80_PAGE_SET_BY FUNC
+    PUSH AF
+    PUSH BC
+    PUSH DE
+    PUSH HL
+    IFDEF X80_Z80
+    DB   0DDH,0E5H          ; PUSH IX
+    DB   0FDH,0E5H          ; PUSH IY
+    ENDIF
+    CALL FUNC
+    IFDEF X80_Z80
+    DB   0FDH,0E1H          ; POP IY
+    DB   0DDH,0E1H          ; POP IX
+    ENDIF
+    POP  HL
+    POP  DE
+    POP  BC
+    POP  AF
+    RET
+    ENDM
+
+    IFUSED __x80_page_set
+__x80_page_set:
+    X80_PAGE_SET_BY _banked_select
+    ENDIF
+
+    IFDEF X80_DATA_WINDOW
+    IFUSED __x80_data_page_set
+__x80_data_page_set:
+    X80_PAGE_SET_BY _banked_select_data
+    ENDIF
+    ENDIF
+    ELSE                    ; bin_start.asm has __x80_page of its own, in RAM
 ; The page at C000h: page 0 at the start, as x80run starts.
     IFUSED __x80_page
 __x80_page:
     DB   0
+    ENDIF
     ENDIF

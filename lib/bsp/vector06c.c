@@ -4,6 +4,16 @@
 
 #include "font8x8.c"
 
+/* --target=vector-kd: the screen's drawing with the quasi-disk's window off, then as it was
+ * (vc_kd_screen). The plain Вектор's code is as it was without it. */
+#ifdef X80_TARGET_VECTOR_KD
+#define KD_SCREEN() uint8_t kd_was = vc_kd_screen()
+#define KD_BACK() vc_kd_back(kd_was)
+#else
+#define KD_SCREEN() (void)0
+#define KD_BACK() (void)0
+#endif
+
 /* IN and OUT, which C has no way to say. */
 #define OUT(port, v) __asm__ volatile("OUT (%1),A" : : "a"((uint8_t)(v)), "n"(port) : "cc")
 #define IN(port, v) __asm__ volatile("IN A,(%1)" : "=a"(v) : "n"(port) : "cc")
@@ -25,6 +35,7 @@ volatile uint8_t vc_port_b; /* what port B holds outside the scan: the border's 
 volatile uint8_t vc_keys[9];
 volatile uint8_t vc_mods;
 volatile uint8_t vc_scroll = 0xFF;
+uint8_t vc_planes = VC_PLANES_ALL;
 /* The scroll vc_palette_scroll gives, for the frame that writes its palette: the scroll in the low
  * byte, 1 in the high one while it waits there. Not in the header -- the interrupt's only. */
 volatile uint16_t vc_scroll_pal;
@@ -168,10 +179,53 @@ void vc_wait_until(uint16_t until) {
 void vc_wait(uint16_t frames) { vc_wait_until((uint16_t)(vc_frames + frames)); }
 
 /* The 32 KB of the four planes, counted down: a count the compiler unrolls eight stores a step,
- * where comparing the pointer with the end took three instructions a byte. */
-void vc_cls(void) {
+ * where comparing the pointer with the end took three instructions a byte. A program that names
+ * vc_planes (ivagor, zx-pk.ru) has the planes one at a time instead, from 8000h, bit 3, to E000h,
+ * bit 0: B the plane's high byte, C the mask with that plane's bit at the top. */
+[[gnu::noinline]] void vc_cls(void) {
+    KD_SCREEN();
+    __asm__ volatile("\tIFUSED _vc_planes\n"
+                     "\tLD A,(_vc_planes)\n"
+                     "\tADD A,A\n"
+                     "\tADD A,A\n"
+                     "\tADD A,A\n"
+                     "\tADD A,A\n"
+                     "\tLD C,A\n"
+                     "\tLD HL,8000H\n"
+                     "\tLD DE,0020H\n"      /* zeros, and a plane's 32 pages */
+                     ".cls_plane:\n"
+                     "\tLD A,H\n"
+                     "\tADD A,E\n"
+                     "\tLD B,A\n"           /* the page after the plane: 0 after the last */
+                     "\tLD A,C\n"
+                     "\tADD A,A\n"
+                     "\tLD C,A\n"
+                     "\tJP NC,.cls_next\n"
+                     ".cls_loop:\n"
+                     "\tLD (HL),D\n"
+                     "\tINC L\n"
+                     "\tLD (HL),D\n"
+                     "\tINC L\n"
+                     "\tLD (HL),D\n"
+                     "\tINC L\n"
+                     "\tLD (HL),D\n"
+                     "\tINC L\n"
+                     "\tJP NZ,.cls_loop\n"
+                     "\tINC H\n"
+                     "\tLD A,H\n"
+                     "\tCP B\n"
+                     "\tJP NZ,.cls_loop\n"
+                     ".cls_next:\n"
+                     "\tLD H,B\n"
+                     "\tINC B\n"
+                     "\tDEC B\n"
+                     "\tJP NZ,.cls_plane\n"
+                     "\tELSE"
+                     : : : "a", "bc", "de", "hl", "cc", "memory");
     volatile uint8_t *p = (volatile uint8_t *)0x8000u;
     for (uint16_t n = 0x8000u; n; n--) *p++ = 0;
+    __asm__ volatile("\tENDIF" : : : "a", "bc", "de", "hl", "cc", "memory");
+    KD_BACK();
 }
 
 void vc_mode512(bool on) { vc_port_b = on ? 0x10 : 0x00; }
@@ -221,6 +275,22 @@ static void kd_out(void) {
 void vc_kd_window(uint8_t page) {
     vc_kd_port = page < VC_KD_PAGES ? (uint8_t)(0x20u | page) : 0;
     kd_out();
+}
+
+uint8_t vc_kd_screen(void) {
+    uint8_t was = vc_kd_port;
+    if (was & 0x20u) {
+        vc_kd_port = 0;
+        kd_out();
+    }
+    return was;
+}
+
+void vc_kd_back(uint8_t was) {
+    if (was & 0x20u) {
+        vc_kd_port = was;
+        kd_out();
+    }
 }
 
 bool vc_kd_present(void) {
@@ -384,23 +454,68 @@ void vc_init(const uint8_t *palette) {
 /* Written as pointers that walk, one byte after another, so that the four of them -- the screen,
  * the tile and the two counts -- are the four registers the machine has for them. */
 void vc_tile(uint8_t cx, uint8_t cy, const uint8_t *tile) {
+    KD_SCREEN();
     volatile uint8_t *p = (volatile uint8_t *)(0x8000u + ((uint16_t)cx << 8) + 248u - (uint16_t)cy * 8u);
     for (uint8_t plane = 4; plane; plane--) {
         for (uint8_t r = 8; r; r--) *p++ = *tile++;
         p += 0x2000u - 8u;
     }
+    KD_BACK();
 }
 
-void vc_glyph(uint8_t cx, uint8_t cy, uint8_t color, const uint8_t *shape) {
-    volatile uint8_t *p = (volatile uint8_t *)(0x8000u + ((uint16_t)cx << 8) + 248u - (uint16_t)cy * 8u);
-    /* The shape's top row is the cell's highest address: the rows are written going down. */
-    p += 7;
-    for (uint8_t bit = 8; bit; bit >>= 1) {
-        uint8_t mask = (color & bit) ? 0xFF : 0x00;
-        const uint8_t *s = shape;
-        for (uint8_t r = 8; r; r--) *p-- = *s++ & mask;
-        p += 0x2000u + 8u;
-    }
+/* The planes from 8000h, bit 3 of the colour, to E000h, bit 0; in each the shape's top row first, at
+ * the cell's highest address, and down. C is the colour's bits at the top and vc_planes' below them,
+ * so that after each step up the plane's colour bit is the carry and its bit of vc_planes is bit 4;
+ * the test of that is there only in a program that names vc_planes. */
+[[gnu::noinline]] void vc_glyph(uint8_t cx, uint8_t cy, uint8_t color, const uint8_t *shape) {
+    KD_SCREEN();
+    uint16_t top = (uint16_t)((uint16_t)(uint8_t)(0x80u + cx) << 8 | (uint8_t)~(cy << 3));
+    __asm__ volatile("\tADD A,A\n"
+                     "\tADD A,A\n"
+                     "\tADD A,A\n"
+                     "\tADD A,A\n"
+                     "\tLD C,A\n"
+                     "\tIFUSED _vc_planes\n"
+                     "\tLD A,(_vc_planes)\n"
+                     "\tAND 15\n"
+                     "\tOR C\n"
+                     "\tLD C,A\n"
+                     "\tENDIF\n"
+                     ".glyph_plane:\n"
+                     "\tLD A,C\n"
+                     "\tADD A,A\n"
+                     "\tLD C,A\n"
+                     "\tSBC A,A\n"          /* the ink: FFh where the colour has this plane */
+                     "\tLD B,A\n"
+                     "\tIFUSED _vc_planes\n"
+                     "\tLD A,C\n"
+                     "\tAND 10H\n"
+                     "\tJP Z,.glyph_next\n"
+                     "\tENDIF\n"
+                     "\tPUSH DE\n"
+                     "\tPUSH BC\n"
+                     "\tLD C,8\n"
+                     ".glyph_row:\n"
+                     "\tLD A,(DE)\n"
+                     "\tAND B\n"
+                     "\tLD (HL),A\n"
+                     "\tINC DE\n"
+                     "\tDEC HL\n"
+                     "\tDEC C\n"
+                     "\tJP NZ,.glyph_row\n"
+                     "\tLD BC,8\n"          /* back to the top row */
+                     "\tADD HL,BC\n"
+                     "\tPOP BC\n"
+                     "\tPOP DE\n"
+                     ".glyph_next:\n"
+                     "\tLD A,H\n"
+                     "\tADD A,20H\n"
+                     "\tLD H,A\n"
+                     "\tJP NC,.glyph_plane"
+                     :
+                     : "a"(color), "H"(top), "D"(shape)
+                     : "a", "bc", "de", "hl", "cc", "memory");
+    KD_BACK();
 }
 
 void vc_char(uint8_t cx, uint8_t cy, uint8_t color, char ch) {

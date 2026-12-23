@@ -15,7 +15,20 @@
 ; The frame interrupt handler, _vc_isr, is the BSP's (lib/bsp/vector06c.c); the jump to it is put
 ; at 0038h here, and interrupts are enabled by the program itself, in vc_init, once the screen is ready.
 
+    IFDEF X80_VECTOR_KD
+; With the quasi-disk's pages (--target=vector-kd, vector_kd_start.asm): the window A000h-DFFFh is
+; the upper half of slot 2 of the assembler's ZXSPECTRUM8192 and the lower half of slot 3, and page n
+; its pages 2n and 2n + 1 there (MMU __x80_window_slot,2n: codegen.c, x80_mmu_pages); the rest of
+; the memory its pages 256 to 259. Its ZXSPECTRUMNEXT, whose slots are 8 KB, is not to be had with
+; --i8080.
+    device ZXSPECTRUM8192
+    MMU 0 3,256
+__x80_window EQU 0A000H     ; where the pages are, for the compiler's code (codegen.c, open_page)
+    DEFINE __x80_window_slot 2 3
+    DEFINE X80_FAR_VECTOR       ; how the runtime's __x80_far_* switch the page (runtime.asm)
+    ELSE
     device NOSLOT64K
+    ENDIF
     org 0x0100
 
     DEFINE X80_EXIT_DEFINED     ; __x80_exit below is how exit() ends here too
@@ -31,6 +44,12 @@ __x80_xlat_head = 0         ; the chain of the program's function -> interrupt c
 __x80_entry:
 __x80_boot:
     DI
+    IFDEF X80_VECTOR_KD
+; The pages, which the driver put after the image with the code that takes them to the quasi-disk
+; (vector_kd_load.asm; link.c, write_vector_kd): before the zeros are cleared, which may be over them.
+    JP   __x80_kd_load
+__x80_kd_done:
+    ENDIF
     LD   HL,(__x80_bss_top-__x80_bss_size) & 0FFFFH
     LD   SP,HL              ; the stack below the zeroed objects
     LD   BC,__x80_bss_size

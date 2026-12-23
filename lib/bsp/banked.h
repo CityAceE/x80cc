@@ -19,6 +19,24 @@
 
 #include <stdint.h>
 
+/* On a machine of your own, --target=bin --page-window=ADDR:SIZE, the program defines this one, and the
+ * calls into pages and the accesses to objects in them switch pages by it: page `page` into the window,
+ * by a port, a register in memory, a call of the system -- the number is the compiler's, 0 to 255 or
+ * as --page-window says, and may be looked up in a table. It is in common memory with whatever it
+ * calls, and may change any register. The startup calls it with the first page before main. An
+ * interrupt's handler that calls into pages calls it too, perhaps while it runs.
+ *
+ *     void banked_select(uint8_t page) { __builtin_x80_out(0xE1, page); }
+ *
+ * banked_page and banked_now below are there as on --target=banked, the window where you said. */
+void banked_select(uint8_t page);
+
+/* And this one, on a machine with two windows, --data-window=ADDR as well: page `page` into the second
+ * one, of the same size, where the objects in pages are then, functions alone being in the first. A
+ * function in a page then reads and writes the objects of any other page itself, banked_page and
+ * banked_now being about the second window. As banked_select in all else. */
+void banked_select_data(uint8_t page);
+
 /* Page `page` (0 to 255) at C000h, and the one that was there returned. */
 uint8_t banked_page(uint8_t page);
 

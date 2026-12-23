@@ -1,11 +1,14 @@
 ;; cpm_start.asm -- what runs before main in a CP/M 2.2 program (a .COM file).
 ;
 ; CP/M loads the program at 0x100 and calls it with the BDOS's entry at 5; the program may use
-; memory up to the BDOS, whose address is at 6. The objects that start as zeros go just below
-; __x80_bss_top, which is fixed when the program is assembled -- 0xD000, under the BDOS of any
-; CP/M with 56 KB or more of memory -- and the stack below them. main's return, exit, _Exit and
-; abort end in a warm boot (JP 0). putchar writes a character with BDOS function 2, a newline as
-; CR LF, as CP/M's console wants; getchar reads one with function 1.
+; memory up to the BDOS, whose address is at 6. The objects that start as zeros go right after
+; the image, and are not in the file: x80cc assembles the program twice, the second time with
+; X80_BSS_TOP the image's end and their size (X80_BSS_AFTER_IMAGE says so); the stack starts
+; below the BDOS, wherever this CP/M has it -- at CC00h on a Корвет, E400h on a usual 64 KB one. If the
+; BDOS is below the zeros' end and a page for the stack, the program goes straight back to the
+; CCP. With --stack-top the zeros go just below it, and the stack below them.
+; main's return, exit, _Exit and abort end in a warm boot (JP 0). putchar writes a character with
+; BDOS function 2, a newline as CR LF, as CP/M's console wants; getchar reads one with function 1.
 ;
 ;   x80cc -S -O2 --no-startup -o prog.s prog.c
 ;   sjasmplus --i8080 --raw=prog.com lib/crt/cpm_start.asm prog.s <libraries> \
@@ -25,8 +28,21 @@ __x80_bss_off = 0
 __x80_xlat_head = 0         ; the chain of the program's function -> interrupt copy tables
 
 __x80_cpm_start:
+    IFDEF X80_BSS_AFTER_IMAGE
+    ; The BDOS's page above the zeros' end and a page for the stack -- or straight back to the CCP,
+    ; by its own stack, which is still this one, before anything is touched. How high the BDOS
+    ; must be x80cc says when it builds the program.
+    LD   A,(7)
+    CP   HIGH (__x80_bss_top + 0FFH) + 1
+    RET  C
+    LD   H,A            ; the stack from the BDOS's page down: its entry, at 6, is six bytes into it,
+    LD   L,0            ; past the serial number CP/M 2.2 has there (Error404, zx-pk.ru)
+    LD   SP,HL
+    LD   HL,(__x80_bss_top-__x80_bss_size) & 0FFFFH
+    ELSE
     LD   HL,(__x80_bss_top-__x80_bss_size) & 0FFFFH
     LD   SP,HL          ; the stack below them
+    ENDIF
     LD   BC,__x80_bss_size
     IFDEF X80_Z80
     IFNDEF X80_OPT_SIZE

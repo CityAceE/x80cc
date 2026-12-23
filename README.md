@@ -18,19 +18,22 @@ after `main`, in [lib/crt/](lib/crt/). Improvements to them are welcome.
 
 - A C23 compiler with its own toolchain: from `.c` straight to a ready image
   for the machine.
-- By default it emits only i8080 instructions, so the code also runs on any
-  Z80 machine (`--target=bin` gives a raw image at the address set by
-  `--org`); with `-mcpu=z80` it also uses Z80 instructions where they are
-  shorter or faster.
+- On the machines with an 8080 it emits only 8080 instructions; on the ZX
+  Spectrum, the MSX and the Master System the code is for the Z80, with IX, IY
+  and its other instructions. `-mcpu=8080` and `-mcpu=z80` choose for any
+  machine.
+- `--target=bin` gives a raw image at the address set by `--org`, for a
+  machine of your own - with pages of memory too (`--page-window`).
 - Machines with startup code, screen and keyboard libraries and native file
   formats: Specialist, Vector-06C, PK-01 Lviv, ZX Spectrum 48/128,
   PK8000, Korvet, Ocean-240, Radio-86RK, Mikrosha, Krista, Apogee, Partner,
   MSX, Sega Master System, CP/M 2.2.
 - Programs over 64 KB: the compiler places code and data in memory pages by
-  itself on the ZX Spectrum 128, the MSX and Master System cartridges and the
-  test machine with pages of its emulator x80run; `__far` pointers reach data
+  itself on the ZX Spectrum 128, the Vector-06C with a quasi-disk, the MSX and
+  Master System cartridges, a machine of your own and the test machine with
+  pages of its emulator x80run; `__far` pointers reach data
   in any page.
-- Planned: a native Z80 code generator, then the Game Boy CPU (SM83).
+- Planned: better Z80 code still, then the Game Boy CPU (SM83).
 
 ## Reporting a bug
 

@@ -19,7 +19,8 @@
 #if defined(X80_TARGET_SPECIALIST)
 #define CON_COLS 48
 #define CON_ROWS 32
-#elif defined(X80_TARGET_VECTOR) || defined(X80_TARGET_LVIV) || defined(X80_TARGET_OKEAN)
+#elif defined(X80_TARGET_VECTOR) || defined(X80_TARGET_VECTOR_KD) || defined(X80_TARGET_LVIV) || \
+    defined(X80_TARGET_OKEAN)
 #define CON_COLS 32
 #define CON_ROWS 32
 #elif defined(X80_TARGET_ZX) || defined(X80_TARGET_ZX128) || defined(X80_TARGET_SMS)

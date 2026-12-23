@@ -5,7 +5,7 @@ loaded, the stack, clearing the variables that start as zeros, copying the
 initial values to RAM for a cartridge, the frame interrupt where the machine
 has one, and where the program goes when it ends - the monitor, BASIC, CP/M.
 It is assembly for sjasmplus, the same files as in `lib/crt/` of the x80cc
-archive. These here are from release 0.12.0 and are updated with each
+archive. These here are from release 0.13.0 and are updated with each
 release.
 
 You do not need to add these files to your build yourself. When you build with
@@ -17,6 +17,7 @@ uses the edited version: another address, another stack, another way back.
 |---|---|---|
 | `spec_start.asm` | Specialist | `specialist` |
 | `vector_start.asm` | Vector-06C | `vector` |
+| `vector_kd_start.asm`, `vector_kd_load.asm`, `vector_far.asm` | Vector-06C with a quasi-disk as memory pages: the start, the unpacking of the pages from the `.rom`, and the calls of functions in a page | `vector-kd` |
 | `rk86_start.asm` | Radio-86RK, Mikrosha, Krista, Apogey BK-01, Partner 01.01 | `rk86`, `rk86-16k`, `mikrosha`, `krista`, `apogey`, `partner` |
 | `korvet_start.asm` | PK8020 Korvet | `korvet` |
 | `okean_start.asm` | Okean-240 | `okean` |
@@ -28,8 +29,8 @@ uses the edited version: another address, another stack, another way back.
 | `msx_start.asm`, `msx_far.asm` | MSX, MSX2 (a cartridge; over 32 KB with the ASCII16 mapper) | `msx` |
 | `sms_start.asm`, `sms_far.asm` | Sega Master System (a cartridge; over 32 KB with the Sega mapper) | `sms` |
 | `test_start.asm`, `testio.asm` | x80run, the emulator in the archive | `test` |
-| `banked_start.asm`, `banked_far.asm` | x80run's machine with memory pages (256 of 16 KB, port 10h) | `banked` |
-| `bin_start.asm` | no machine: a bare image | `bin` |
+| `banked_start.asm`, `banked_far.asm` | x80run's machine with memory pages (256 of 16 KB, port 10h); `banked_far.asm` also serves a machine of your own with pages, `--page-window` | `banked`, `bin` |
+| `bin_start.asm` | no machine: a bare image; with `--page-window`, pages switched by your `banked_select` | `bin` |
 
 Each file begins with a description of the machine as the program finds it
 and of what the file does.

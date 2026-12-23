@@ -98,6 +98,11 @@ enum {
 /* Drawing. A tile is thirty-two bytes: the four planes' eight rows each, the plane of 8000h first,
  * the bottom row of each first (the addresses go up the screen). */
 void vc_cls(void);
+/* The planes vc_cls, vc_glyph, vc_char and the console write, a bit each: bit 0 the plane of E000h,
+ * 1 of C000h, 2 of A000h, 3 of 8000h -- as in a colour's number, whose bits they are. All of them to
+ * begin with; the others keep what they have. vc_tile writes all four whatever it is. */
+extern uint8_t vc_planes;
+enum { VC_PLANES_ALL = 0x0F };
 void vc_tile(uint8_t cx, uint8_t cy, const uint8_t *tile);
 /* An 8 by 8 shape, top row first, high bit left, drawn in `color` on black. */
 void vc_glyph(uint8_t cx, uint8_t cy, uint8_t color, const uint8_t *shape);
@@ -131,5 +136,22 @@ bool vc_kd_present(void);
 void vc_kd_window(uint8_t page);
 void vc_kd_read(void *to, uint8_t page, uint16_t from, uint16_t n);
 void vc_kd_write(uint8_t page, uint16_t to, const void *from, uint16_t n);
+
+/* --target=vector-kd: the program's functions and objects in the quasi-disk's pages too,
+ * [[x80::bank(n)]] or by the compiler when the program does not fit below 8000h. While a function
+ * in a page runs, the window is on onto its page, and A000h-DFFFh -- two of the screen's planes -- is
+ * the page's: this package's drawing switches the window off and back, and code of the program's
+ * own that writes the screen there from such a function, or from one it calls, does the same:
+ *
+ *     uint8_t was = vc_kd_screen();     the window off, and what it was
+ *     ... the screen ...
+ *     vc_kd_back(was);                  as it was
+ *
+ * Code in a page must not call these with its own page off for long: it is that page's code that
+ * runs, so only common memory's code -- the program's below 8000h, the library, this package --
+ * may be between the two. vc_kd_window from code in a page switches its own code away: not there.
+ * The copies keep the window as it is. */
+uint8_t vc_kd_screen(void);
+void vc_kd_back(uint8_t was);
 
 #endif

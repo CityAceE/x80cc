@@ -25,16 +25,52 @@
 ;
 ;   x80cc --target=bin --org=0 --ram=0xC000 --stack-top=0xDFF0 -o prog.bin prog.c
 
+;
+; With --page-window=ADDR:SIZE (X80_PAGE_WINDOW, X80_PAGE_SIZE) the machine has pages of memory in a
+; window there: [[x80::bank(n)]], lib/crt/banked_far.asm. The program's own banked_select switches
+; them; the startup has it switch the first one in before main. The assembler's device memory keeps
+; the pages apart as in banked_start.asm: 0 to 255 in the slot of 16 KB that the window is in, one
+; each whatever its size, 256 to 259 the common memory.
+;
+;   x80cc --target=bin --org=0x100 --stack-top=0xE000 --page-window=0xE000:0x2000 -o prog.bin prog.c
+;
+; With --data-window=ADDR as well (X80_DATA_WINDOW) the objects in pages have a window of their own,
+; switched by banked_select_data, and __x80_data_page is the page there.
+
+    IFDEF X80_PAGE_WINDOW
+    device ZXSPECTRUM8192
+    MMU 0 3,256
+__x80_window EQU X80_PAGE_WINDOW
+__x80_window_slot EQU X80_PAGE_WINDOW >> 14
+__x80_window_home EQU 256 + __x80_window_slot
+    DEFINE X80_FAR_PORT         ; how the runtime's __x80_far_* switch the page (runtime.asm):
+    DEFINE X80_FAR_OWN          ; by banked_select
+    IFDEF X80_DATA_WINDOW
+__x80_data_window EQU X80_DATA_WINDOW ; or by banked_select_data, in a window of their own
+    ENDIF
+    ELSE
     device NOSLOT64K
+    ENDIF
     IFDEF X80_ORG
     org X80_ORG
     ELSE
     org 0x0000
     ENDIF
+    IFDEF X80_PAGE_WINDOW
+__x80_entry:                ; where the image is saved from (link.c, write_pages_asm)
+    ENDIF
 
 __x80_bss_off = 0
 __x80_xlat_head = 0         ; the chain of the program's function -> interrupt copy tables
 __x80_data_link = 0         ; the chain of the variables' values, --ram
+    IFDEF X80_PAGE_WINDOW
+__x80_bss_off = __x80_bss_off + 1
+__x80_page EQU __x80_bss_top - 1 ; the page in the window: the port, whatever it is, is not read back
+    IFDEF X80_DATA_WINDOW
+__x80_bss_off = __x80_bss_off + 1
+__x80_data_page EQU __x80_bss_top - 2 ; and in the data's
+    ENDIF
+    ENDIF
 
     IFDEF X80_NO_STARTUP
 
@@ -53,7 +89,7 @@ __x80_bin_start:
 
 __x80_bss_top EQU X80_BSS_TOP
 __x80_bss_off = __x80_bss_off + 2
-__x80_bin_sp EQU __x80_bss_top - __x80_bss_off  ; the stack pointer the image was started with
+__x80_bin_sp EQU __x80_bss_top - __x80_bss_off ; the stack pointer the image was started with
 
 __x80_bin_start:
     LD   HL,0
@@ -135,6 +171,16 @@ __x80_copied:
     ENDIF
     EX   DE,HL
     LD   (__x80_bin_sp),HL
+    IFDEF X80_PAGE_WINDOW
+    LD   A,X80_PAGE_FIRST
+    LD   (__x80_page),A
+    CALL _banked_select
+    IFDEF X80_DATA_WINDOW
+    LD   A,X80_PAGE_FIRST
+    LD   (__x80_data_page),A
+    CALL _banked_select_data
+    ENDIF
+    ENDIF
     LD   HL,0               ; argc: no arguments
     LD   DE,__x80_argv      ; argv: argv[argc], argv[0] here, is the null pointer C requires
     CALL _main

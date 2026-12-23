@@ -496,11 +496,12 @@ int getchar(void) {
     return (unsigned char)sp_line[sp_line_pos++];
 }
 
-/* A signed decimal. No library yet, so the digits are produced here -- and by the division
- * the runtime provides, which is what a program on this machine would use anyway. */
+/* A signed decimal, its digits from the runtime (lib/crt/runtime.asm): right before end, the first
+ * where it says. */
+extern char *__x80_dec16(unsigned v, char *end);
+
 void sp_putint(int v) {
-    char buf[8];
-    int n = 0;
+    char buf[5], *end = buf + sizeof buf, *d;
     unsigned u;
 
     if (v < 0) {
@@ -511,12 +512,9 @@ void sp_putint(int v) {
         u = (unsigned)v;
     }
 
-    do {
-        buf[n++] = (char)('0' + (u % 10u));
-        u /= 10u;
-    } while (u);
-
-    while (n > 0) sp_putc(buf[--n]);
+    d = __x80_dec16(u, end);
+    do sp_putc(*d++);
+    while (d != end);
 }
 
 /* Four hexadecimal digits, for looking at an address. */
