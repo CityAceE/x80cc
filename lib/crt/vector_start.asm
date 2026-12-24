@@ -38,6 +38,13 @@ __x80_bss_top EQU X80_BSS_TOP
     ELSE
 __x80_bss_top EQU 0x8000
     ENDIF
+    IFDEF X80_BSS_AFTER_IMAGE   ; --zeros=after: the zeros right after the image, the stack from the top
+    IFDEF X80_STACK_TOP
+__x80_stack_top EQU X80_STACK_TOP
+    ELSE
+__x80_stack_top EQU __x80_bss_top
+    ENDIF
+    ENDIF
 __x80_bss_off = 0
 __x80_xlat_head = 0         ; the chain of the program's function -> interrupt copy tables
 
@@ -50,8 +57,13 @@ __x80_boot:
     JP   __x80_kd_load
 __x80_kd_done:
     ENDIF
+    IFDEF X80_BSS_AFTER_IMAGE
+    LD   SP,__x80_stack_top & 0FFFFH
+    LD   HL,(__x80_bss_top-__x80_bss_size) & 0FFFFH
+    ELSE
     LD   HL,(__x80_bss_top-__x80_bss_size) & 0FFFFH
     LD   SP,HL              ; the stack below the zeroed objects
+    ENDIF
     LD   BC,__x80_bss_size
     IFDEF X80_Z80
     IFNDEF X80_OPT_SIZE

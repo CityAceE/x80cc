@@ -88,6 +88,13 @@ __x80_bin_start:
     DEFINE X80_EXIT_DEFINED     ; so that the runtime leaves __x80_exit to this file
 
 __x80_bss_top EQU X80_BSS_TOP
+    IFDEF X80_BSS_AFTER_IMAGE   ; --zeros=after: the zeros right after the image, the stack from the top
+    IFDEF X80_STACK_TOP
+__x80_stack_top EQU X80_STACK_TOP
+    ELSE
+__x80_stack_top EQU __x80_bss_top
+    ENDIF
+    ENDIF
 __x80_bss_off = __x80_bss_off + 2
 __x80_bin_sp EQU __x80_bss_top - __x80_bss_off ; the stack pointer the image was started with
 
@@ -95,8 +102,13 @@ __x80_bin_start:
     LD   HL,0
     ADD  HL,SP
     EX   DE,HL              ; the caller's stack pointer, kept in DE while the zeros are cleared
+    IFDEF X80_BSS_AFTER_IMAGE
+    LD   SP,__x80_stack_top & 0FFFFH
+    LD   HL,(__x80_bss_top-__x80_bss_size) & 0FFFFH
+    ELSE
     LD   HL,(__x80_bss_top-__x80_bss_size) & 0FFFFH
     LD   SP,HL              ; the stack below them
+    ENDIF
     LD   BC,__x80_bss_size
     IFDEF X80_Z80
     IFNDEF X80_OPT_SIZE

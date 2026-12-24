@@ -5,7 +5,7 @@ loaded, the stack, clearing the variables that start as zeros, copying the
 initial values to RAM for a cartridge, the frame interrupt where the machine
 has one, and where the program goes when it ends - the monitor, BASIC, CP/M.
 It is assembly for sjasmplus, the same files as in `lib/crt/` of the x80cc
-archive. These here are from release 0.13.0 and are updated with each
+archive. These here are from release 0.13.1 and are updated with each
 release.
 
 You do not need to add these files to your build yourself. When you build with

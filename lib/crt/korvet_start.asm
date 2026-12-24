@@ -127,6 +127,13 @@ __x80_bss_top EQU 0xF800
     ENDIF
     ENDIF
     ENDIF
+    IFDEF X80_BSS_AFTER_IMAGE   ; --zeros=after: the zeros right after the image, the stack from the top
+    IFDEF X80_STACK_TOP
+__x80_stack_top EQU X80_STACK_TOP
+    ELSE
+__x80_stack_top EQU __x80_bss_top
+    ENDIF
+    ENDIF
 __x80_bss_off = 0
 __x80_xlat_head = 0         ; the chain of the program's function -> interrupt copy tables
 
@@ -143,7 +150,11 @@ __x80_korvet_header:
 __x80_korvet_start:
     IFDEF X80_KORVET_COM
     LD   A,(7)              ; the BDOS's page
+    IFDEF X80_BSS_AFTER_IMAGE
+    CP   HIGH (__x80_stack_top - 1) + 1
+    ELSE
     CP   HIGH (__x80_bss_top - 1) + 1
+    ENDIF
     JP   NC,__x80_korvet_fits
     LD   DE,__x80_korvet_nomem
     LD   C,9
@@ -197,8 +208,13 @@ __x80_gfx:
     LD   A,__x80_korvet_home
     LD   (0BF7FH),A
     ; The objects that start as zeros, and the stack below them.
+    IFDEF X80_BSS_AFTER_IMAGE
+    LD   SP,__x80_stack_top & 0FFFFH
+    LD   HL,(__x80_bss_top-__x80_bss_size) & 0FFFFH
+    ELSE
     LD   HL,(__x80_bss_top-__x80_bss_size) & 0FFFFH
     LD   SP,HL
+    ENDIF
     LD   BC,__x80_bss_size
     IFDEF X80_Z80
     IFNDEF X80_OPT_SIZE

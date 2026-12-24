@@ -28,6 +28,10 @@ __x80_bss_off = 0
 __x80_xlat_head = 0         ; the chain of the program's function -> interrupt copy tables
 
 __x80_cpm_start:
+    IFDEF X80_STACK_TOP
+    LD   SP,X80_STACK_TOP & 0FFFFH ; --stack-top and --zeros=after: the zeros after the image all the same
+    LD   HL,(__x80_bss_top-__x80_bss_size) & 0FFFFH
+    ELSE
     IFDEF X80_BSS_AFTER_IMAGE
     ; The BDOS's page above the zeros' end and a page for the stack -- or straight back to the CCP,
     ; by its own stack, which is still this one, before anything is touched. How high the BDOS
@@ -42,6 +46,7 @@ __x80_cpm_start:
     ELSE
     LD   HL,(__x80_bss_top-__x80_bss_size) & 0FFFFH
     LD   SP,HL          ; the stack below them
+    ENDIF
     ENDIF
     LD   BC,__x80_bss_size
     IFDEF X80_Z80
